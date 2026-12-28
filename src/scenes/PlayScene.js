@@ -25,7 +25,7 @@ import { TILE, TILE_DEFS, isHazard, isExit } from '../core/tiles.js';
 import { loadLevel, resolveWalkable, getTile, inBounds, getLiftDestination } from '../core/level.js';
 import { TileView } from '../core/tileview.js';
 import { ENEMY_BY_ID } from '../sprites/enemies.js';
-import { HERO_DEFS, HERO_BY_ID, loadSelectedHero, resolveHeroKeys } from '../sprites/heroes.js';
+import { HERO_DEFS, HERO_BY_ID, loadSelectedHero, resolveHeroKeys, resolveHeroBackKeys } from '../sprites/heroes.js';
 import { updateEnemyBehaviour } from '../core/enemyai.js';
 import { playSfx } from '../core/sfx.js';
 import {
@@ -99,6 +99,7 @@ export class PlayScene extends Phaser.Scene {
     this.dashDamaged = new Set();
     this.nextTrailAt = 0;
     this.heroFrame = -1;
+    this.useBack = false;
     this.walkClock = 0;
     this.exitFrame = 0;
     this.facing = { x: 1, y: 0 };
@@ -137,6 +138,7 @@ export class PlayScene extends Phaser.Scene {
     this.library = loadLibrary();
     ensureLibraryTextures(this, this.library);
     this.heroKeys = resolveHeroKeys(this.library, this.heroId, this.level.heroSprite);
+    this.heroBackKeys = resolveHeroBackKeys(this.library, this.heroId, this.level.heroSprite);
     this.enemyKeys = frameKeysFor(this.library, this.level.enemySprite, DEFAULT_ENEMY_KEYS);
     this.propSprites = [];
     this.enemies = [];
@@ -1007,9 +1009,10 @@ export class PlayScene extends Phaser.Scene {
   spawnDashTrail() {
     const pos = actorScreen(this.heroBody.x, this.heroBody.y);
     const ghost = this.add
-      .image(pos.x, pos.y, this.heroKeys[this.heroFrame >= 0 ? this.heroFrame : 0])
+      .image(pos.x, pos.y, this.heroSprite.texture.key)
       .setOrigin(0.5, 1)
       .setScale(ACTOR_SCALE)
+      .setFlipX(this.flipX)
       .setTint(0x7a5fd6)
       .setAlpha(0.6)
       .setDepth(actorDepth(this.heroBody.x, this.heroBody.y) + 0.03);
@@ -2508,9 +2511,18 @@ export class PlayScene extends Phaser.Scene {
       this.walkClock = 0;
       frame = 0;
     }
+
+    // Walking away from the camera shows the hero's back; walking toward it
+    // (or sideways) shows the front view, mirrored to face left or right.
+    const facingAway = !!this.heroBackKeys && this.facing.y < -0.25;
+    if (facingAway !== this.useBack) {
+      this.useBack = facingAway;
+      this.heroFrame = -1;
+    }
+    const keys = facingAway ? this.heroBackKeys : this.heroKeys;
     if (frame !== this.heroFrame) {
       this.heroFrame = frame;
-      this.heroSprite.setTexture(this.heroKeys[frame]);
+      this.heroSprite.setTexture(keys[frame]);
     }
 
     if (this.facing.x > 0.2) this.flipX = false;

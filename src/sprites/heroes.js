@@ -6,7 +6,7 @@
 import { PixelBuffer, renderPixelBuffer } from '../core/PixelRenderer.js';
 import { KNIGHT_PALETTE } from './palette.js';
 import { findSprite, spriteKeys } from './library.js';
-import { drawKnightBuffer } from '../core/art.js';
+import { drawKnightBuffer, drawKnightBackBuffer } from '../core/art.js';
 
 export const HERO_STORAGE_KEY = 'dungeon-forge-hero-v1';
 const FRAME_PIXELS = 24 * 24;
@@ -253,11 +253,207 @@ function drawAssassinFrame(frame) {
   return b;
 }
 
+// --- Back views (walking away from the camera) ------------------------------
+
+function drawWizardBackFrame(frame) {
+  const C = {
+    out: 1, robeD: 2, robe: 3, robeL: 4, hat: 5, gold: 6, goldL: 7,
+    skin: 8, beard: 9, eye: 10, wood: 11, orb: 12, orbL: 13
+  };
+  const b = new PixelBuffer(24, 24);
+  const sway = [0, 1, 0, -1][frame];
+  const glow = [0, 1, 2, 1][frame];
+  const step = [0, 1, 0, -1][frame];
+
+  // Boots under the hem.
+  b.rect(8, 21 + step, 3, 2, C.robeD);
+  b.rect(13, 21 - step, 3, 2, C.robeD);
+
+  // Robe widening to a gold-trimmed hem.
+  b.rect(9, 12, 6, 3, C.robe);
+  b.rect(8, 15, 8, 3, C.robe);
+  b.rect(7, 18, 10, 3, C.robeD);
+  b.rect(7, 18, 10, 1, C.gold);
+  b.px(9, 19, C.gold);
+  b.px(11, 19, C.goldL);
+  b.px(13, 19, C.goldL);
+  b.px(15, 19, C.gold);
+  b.rect(9, 13, 2, 4, C.robeL);
+  b.px(8 + sway, 21, C.robeD);
+  b.px(15 - sway, 20, C.robeD);
+  // Gold rune stitched down the back of the robe.
+  b.px(12, 13, C.goldL);
+  b.px(11, 14, C.gold);
+  b.px(13, 14, C.gold);
+  b.px(12, 15, C.goldL);
+  b.px(12, 16, C.gold);
+
+  // Sleeves: the left hangs free, the right grips the staff.
+  b.rect(6, 13, 3, 3, C.robe);
+  b.px(6, 16, C.skin);
+  b.rect(15, 13, 3, 3, C.robe);
+  b.px(17, 16, C.skin);
+
+  // Staff with a pulsing orb.
+  b.rect(19, 8, 1, 13, C.wood);
+  b.ellipse(19, 6, 2, 2, C.orb);
+  if (glow === 1) b.px(19, 6, C.orbL);
+  if (glow === 2) {
+    b.px(19, 5, C.orbL);
+    b.px(18, 6, C.orbL);
+    b.px(20, 6, C.orbL);
+    b.px(19, 7, C.orbL);
+  }
+  b.px(19, 8, C.gold);
+
+  // Back of the head under the pointed hat, no face showing.
+  b.rect(9, 9, 6, 3, C.hat);
+  b.px(12, 10, C.robeD);
+  b.px(10, 10, C.hat);
+  b.px(14, 10, C.hat);
+  b.rect(5, 8, 14, 2, C.hat);
+  b.rect(8, 6, 8, 2, C.hat);
+  b.rect(10 - Math.round(sway / 2), 4, 5, 2, C.hat);
+  b.px(12, 3, C.hat);
+  b.px(13, 2, C.hat);
+  b.rect(8, 8, 8, 1, C.gold);
+  b.px(12, 8, C.goldL);
+
+  b.outline(C.out);
+  return b;
+}
+
+function drawElfBackFrame(frame) {
+  const C = {
+    out: 1, greenD: 2, green: 3, greenL: 4, leather: 5, leatherL: 6,
+    skin: 7, hair: 8, eye: 9, steelL: 11, cloak: 12, wood: 13
+  };
+  const b = new PixelBuffer(24, 24);
+  const step = [0, 1, 0, -1][frame];
+  const cloakSway = [0, 1, 0, -1][frame];
+  const draw = [0, 1, 2, 1][frame];
+
+  // Legs and boots.
+  b.rect(9, 16, 2, 4 + step, C.leather);
+  b.rect(13, 16, 2, 4 - step, C.leather);
+  b.rect(8, 20 + step, 3, 2, C.leatherL);
+  b.rect(13, 20 - step, 3, 2, C.leatherL);
+
+  // Cloak down the back, with a quiver of arrows strapped across it.
+  b.rect(7 + cloakSway, 11, 10, 9, C.cloak);
+  b.rect(9, 11, 2, 7, C.greenD);
+  b.px(7 + cloakSway, 20, C.cloak);
+  b.px(15 + cloakSway, 19, C.cloak);
+  b.rect(13, 10, 3, 6, C.leather);
+  b.rect(13, 10, 3, 1, C.leatherL);
+  b.rect(13, 15, 3, 1, C.leatherL);
+  b.px(14, 9, C.wood);
+  b.px(14, 8, C.steelL);
+  b.px(15, 9, C.wood);
+  b.px(15, 8, C.steelL);
+  b.line(8, 12, 14, 17, C.leather, 1);
+
+  // Bow arm and drawn bow at the right.
+  b.rect(15, 12, 2, 2, C.green);
+  b.px(17, 12, C.skin);
+  b.px(20, 7, C.wood);
+  b.px(21, 8, C.wood);
+  b.px(21, 9, C.wood);
+  b.px(22, 10, C.wood);
+  b.px(22, 11, C.wood);
+  b.px(22, 12, C.wood);
+  b.px(21, 13, C.wood);
+  b.px(21, 14, C.wood);
+  b.px(20, 15, C.wood);
+  b.line(20, 7, 20 - draw, 11, C.steelL, 1);
+  b.line(20, 15, 20 - draw, 11, C.steelL, 1);
+
+  // Back of the head: swept hair and the pointed ear.
+  b.ellipse(12, 7, 3.4, 3, C.hair);
+  b.rect(9, 4, 7, 2, C.hair);
+  b.px(9, 6, C.hair);
+  b.px(15, 6, C.hair);
+  b.px(11, 8, C.hair);
+  b.px(14, 9, C.hair);
+  b.px(7, 6, C.skin);
+  b.px(7, 7, C.skin);
+  b.px(12, 10, C.skin);
+
+  b.outline(C.out);
+  return b;
+}
+
+function drawAssassinBackFrame(frame) {
+  const C = {
+    out: 1, cloakD: 2, cloak: 3, cloakL: 4, scarf: 5, scarfL: 6,
+    skin: 7, eye: 8, steel: 9, steelL: 10, leather: 11
+  };
+  const b = new PixelBuffer(24, 24);
+  const step = [0, 1, 0, -1][frame];
+  const scarf = [0, -1, 0, 1][frame];
+  const glint = [0, 1, 2, 1][frame];
+
+  // Legs and boots.
+  b.rect(9, 18, 2, 3 + step, C.cloakD);
+  b.rect(13, 18, 2, 3 - step, C.cloakD);
+  b.rect(8, 21 + step, 3, 2, C.leather);
+  b.rect(13, 21 - step, 3, 2, C.leather);
+
+  // Cloaked back and belt.
+  b.rect(8, 11, 8, 7, C.cloak);
+  b.rect(9, 12, 2, 4, C.cloakL);
+  b.rect(9, 15, 6, 1, C.leather);
+  b.px(12, 12, C.cloakD);
+  b.px(12, 13, C.cloakD);
+  b.px(12, 14, C.cloakD);
+  b.px(12, 16, C.cloakD);
+  b.px(11, 17, C.cloakD);
+
+  // Arms and twin daggers.
+  b.rect(6, 12, 2, 4, C.cloak);
+  b.px(6, 16, C.skin);
+  b.line(5, 15, 3, 18, C.steel, 1);
+  b.px(3, 19, C.steel);
+  b.rect(16, 12, 2, 4, C.cloak);
+  b.px(17, 16, C.skin);
+  b.line(19, 15, 21, 18, C.steel, 1);
+  b.px(21, 19, C.steel);
+  if (glint === 2) {
+    b.px(21, 17, C.steelL);
+    b.px(3, 17, C.steelL);
+  }
+
+  // Hood from behind, no face showing.
+  b.ellipse(12, 6.5, 3.8, 3.4, C.cloak);
+  b.ellipse(10.5, 5.2, 1.6, 1.2, C.cloakL);
+  b.px(12, 5, C.cloakD);
+  b.px(12, 7, C.cloakD);
+  b.px(12, 9, C.cloakD);
+  b.px(9, 8, C.cloak);
+  b.px(15, 8, C.cloak);
+
+  // Crimson scarf wrapped around the neck, tail trailing behind.
+  b.rect(9, 9, 6, 2, C.scarf);
+  b.px(11, 9, C.scarfL);
+  b.px(13, 10, C.scarf);
+  b.px(8, 10 + scarf, C.scarf);
+  b.px(7, 11 + scarf, C.scarfL);
+  b.px(6, 12 + scarf, C.scarf);
+
+  b.outline(C.out);
+  return b;
+}
+
 // --- Roster ------------------------------------------------------------------
 
 function keysFor(id) {
   if (id === 'knight') return ['knight-0', 'knight-1', 'knight-2', 'knight-3'];
   return [0, 1, 2, 3].map((f) => `hero-${id}-${f}`);
+}
+
+function backKeysFor(id) {
+  if (id === 'knight') return [0, 1, 2, 3].map((f) => `knight-back-${f}`);
+  return [0, 1, 2, 3].map((f) => `hero-${id}-back-${f}`);
 }
 
 export const HERO_DEFS = [
@@ -309,6 +505,7 @@ export const HERO_DEFS = [
 
 for (const def of HERO_DEFS) {
   def.keys = keysFor(def.id);
+  def.backKeys = backKeysFor(def.id);
 }
 
 export const HERO_BY_ID = {};
@@ -316,16 +513,22 @@ for (const def of HERO_DEFS) {
   HERO_BY_ID[def.id] = def;
 }
 
-/// Renders the three new hero sprites (the knight's art ships in core/art.js).
+/// Renders the heroes' sprite textures: the knight's back view plus both
+/// views of the wizard, elf and assassin (front sprites face the camera, back
+/// sprites are shown when walking away).
 export function buildHeroArt(scene) {
+  for (let f = 0; f < 4; f++) {
+    renderPixelBuffer(scene, drawKnightBackBuffer(f), KNIGHT_PALETTE, `knight-back-${f}`);
+  }
   const draws = [
-    ['wizard', drawWizardFrame, WIZARD_PALETTE],
-    ['elf', drawElfFrame, ELF_PALETTE],
-    ['assassin', drawAssassinFrame, ASSASSIN_PALETTE]
+    ['wizard', drawWizardFrame, drawWizardBackFrame, WIZARD_PALETTE],
+    ['elf', drawElfFrame, drawElfBackFrame, ELF_PALETTE],
+    ['assassin', drawAssassinFrame, drawAssassinBackFrame, ASSASSIN_PALETTE]
   ];
-  for (const [id, draw, palette] of draws) {
+  for (const [id, draw, drawBack, palette] of draws) {
     for (let f = 0; f < 4; f++) {
       renderPixelBuffer(scene, draw(f), palette, `hero-${id}-${f}`);
+      renderPixelBuffer(scene, drawBack(f), palette, `hero-${id}-back-${f}`);
     }
   }
 }
@@ -392,4 +595,15 @@ export function resolveHeroKeys(lib, heroId, overrideId) {
   const tagged = findHeroSprite(lib, heroDef.id);
   if (tagged) return spriteKeys(tagged.id);
   return heroDef.keys;
+}
+
+/// The four back-view keys for a built-in hero when walking away from the
+/// camera, or null when a custom studio sprite is worn (custom sprites have no
+/// separate back frames and are simply mirrored instead).
+export function resolveHeroBackKeys(lib, heroId, overrideId) {
+  const override = findSprite(lib, overrideId);
+  if (override) return null;
+  const heroDef = HERO_BY_ID[heroId] || HERO_DEFS[0];
+  if (findHeroSprite(lib, heroDef.id)) return null;
+  return heroDef.backKeys;
 }

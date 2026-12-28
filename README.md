@@ -1,6 +1,6 @@
 # Dungeon Forge
 
-Version 0.2.0
+Version 0.2.1
 
 A self-contained isometric dungeon builder and action game. Paint up to 128×128-tile floors and stack four of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, and play the dungeon right away — on a phone, in the browser or in the Windows desktop app.
 

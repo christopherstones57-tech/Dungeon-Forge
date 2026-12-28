@@ -224,6 +224,126 @@ function drawKnightFrame(frame) {
   return b;
 }
 
+// --- Knight, seen from behind (walking away from the camera) ----------------
+
+function drawKnightBackFrame(frame) {
+  const C = {
+    outline: 1, steelD: 2, steel: 3, steelL: 4, steelH: 5,
+    blueD: 6, blue: 7, blueL: 8, goldD: 9, gold: 10, goldL: 11,
+    leather: 12, boot: 13, white: 15, visor: 16
+  };
+  const b = new PixelBuffer(24, 24);
+  const capeShift = [0, 1, 0, -1][frame];
+  const plumeShift = [0, 1, 0, -1][frame];
+
+  // Legs and boots follow the same walk cycle as the front view.
+  const legs = [
+    { l: { x: 7, lift: 0 }, r: { x: 13, lift: 0 } },
+    { l: { x: 8, lift: 1 }, r: { x: 12, lift: 0 } },
+    { l: { x: 8, lift: 0 }, r: { x: 14, lift: 0 } },
+    { l: { x: 8, lift: 0 }, r: { x: 12, lift: 1 } }
+  ][frame];
+
+  for (const [side, leg] of [['left', legs.l], ['right', legs.r]]) {
+    const x = leg.x;
+    b.rect(x, 17, 3, 2, C.steelD);
+    b.rect(x, 19, 3, 2, C.steel);
+    b.px(x + 1, 18, C.steelL);
+    const bootX = side === 'left' ? x - 1 : x;
+    const bootY = 21 - leg.lift;
+    b.rect(bootX, bootY, 4, 2, C.boot);
+    b.px(side === 'left' ? bootX : bootX + 3, bootY, C.leather);
+    b.px(side === 'left' ? bootX + 3 : bootX, bootY + 1, C.steelD);
+  }
+
+  // Left arm and gauntlet.
+  b.rect(5, 14, 3, 3, C.steelD);
+  b.rect(6, 14, 2, 2, C.steel);
+  b.rect(5, 17, 3, 2, C.leather);
+  b.px(5, 17, C.goldD);
+  b.px(7, 18, C.boot);
+
+  // Sword at the right side, seen from behind.
+  b.rect(19, 5, 2, 8, C.steelL);
+  b.px(19, 5, C.steelH);
+  b.px(20, 4, C.steelH);
+  b.px(20, 9, C.steel);
+  b.px(20, 10, C.steel);
+  b.rect(17, 13, 6, 2, C.gold);
+  b.rect(17, 13, 6, 1, C.goldL);
+  b.px(17, 14, C.goldD);
+  b.px(22, 14, C.goldD);
+  b.rect(19, 15, 2, 2, C.leather);
+  b.px(19, 15, C.goldD);
+  b.rect(19, 17, 2, 1, C.gold);
+  b.px(20, 17, C.goldD);
+
+  // Right arm holding the sword.
+  b.rect(16, 13, 3, 3, C.steelD);
+  b.rect(16, 13, 2, 2, C.steel);
+  b.px(16, 13, C.steelL);
+  b.rect(18, 15, 2, 2, C.leather);
+  b.px(18, 15, C.steelL);
+
+  // Pauldrons frame the cape.
+  b.rect(5, 11, 4, 3, C.steelD);
+  b.rect(5, 11, 3, 2, C.steelL);
+  b.px(6, 11, C.steelH);
+  b.px(5, 13, C.gold);
+  b.rect(15, 11, 4, 3, C.steelD);
+  b.rect(16, 11, 3, 2, C.steel);
+  b.px(17, 11, C.steelL);
+  b.px(18, 13, C.gold);
+
+  // Flowing blue cape covers the whole back, its hem shifting mid-stride.
+  b.rect(8, 11, 8, 9, C.blueD);
+  b.rect(9, 12, 6, 8, C.blue);
+  b.rect(10, 12, 2, 6, C.blueL);
+  b.px(14, 15, C.blueL);
+  b.px(9 + capeShift, 20, C.blueD);
+  b.px(11 + capeShift, 20, C.blue);
+  b.px(14 + capeShift, 20, C.blueD);
+  b.px(8 + capeShift, 13, C.blueD);
+  // Gold collar clasp across the shoulders.
+  b.rect(9, 11, 6, 1, C.gold);
+  b.px(12, 11, C.goldL);
+  b.px(11, 11, C.goldD);
+  b.px(13, 11, C.goldD);
+
+  // Back of the helmet: dome, ridge and neck guard.
+  b.ellipse(12, 8, 5, 4.4, C.steel);
+  b.rect(8, 8, 9, 3, C.steel);
+  b.rect(7, 8, 2, 3, C.steelD);
+  b.rect(15, 8, 2, 3, C.steelD);
+  b.ellipse(10.5, 6.2, 2.1, 1.8, C.steelL);
+  b.px(10, 5, C.steelH);
+  b.px(11, 5, C.steelH);
+  b.px(9, 6, C.steelH);
+  b.rect(12, 5, 1, 6, C.steelL);
+  b.px(12, 5, C.steelH);
+  b.rect(9, 10, 6, 2, C.steelD);
+  b.px(12, 10, C.steel);
+  b.rect(9, 6, 6, 1, C.gold);
+  b.px(12, 6, C.goldL);
+  b.px(8, 10, C.steelD);
+  b.px(16, 10, C.steelD);
+
+  // Blue horsehair plume trailing down the back.
+  b.rect(11, 2, 3, 2, C.blue);
+  b.px(12, 2, C.blueL);
+  b.px(10, 3, C.blueL);
+  b.px(9, 3, C.blue);
+  b.rect(9, 4, 2, 2, C.blue);
+  b.px(8 + plumeShift, 4, C.blueL);
+  b.px(8 + plumeShift, 5, C.blue);
+  b.px(7 + plumeShift, 5, C.blueD);
+  b.px(7 + plumeShift, 6, C.blueD);
+  b.px(8 + plumeShift, 6, C.blueD);
+
+  b.outline(C.outline);
+  return b;
+}
+
 // --- Slime (24×24, four squash-and-stretch patrol frames) -------------------
 
 function drawSlimeFrame(frame) {
@@ -1669,6 +1789,11 @@ export function buildArt(scene) {
 /// his built-in sprite for editing.
 export function drawKnightBuffer(frame) {
   return drawKnightFrame(frame);
+}
+
+/// The knight's back view for one frame, drawn to `knight-back-<frame>`.
+export function drawKnightBackBuffer(frame) {
+  return drawKnightBackFrame(frame);
 }
 
 export { TILE_PALETTE, TILE };
