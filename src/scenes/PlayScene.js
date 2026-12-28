@@ -61,6 +61,8 @@ const HERO_SHOTS = {
   arrow: { texture: 'fx-arrow', tint: 0xb8ffc0, rotate: true, ttl: 950, radius: 14 }
 };
 const SLASH_TINTS = { knight: 0xffe9a8, wizard: 0x9fd8ff, elf: 0xa8ffb0, assassin: 0xffb0d0 };
+// Gamepad left-stick tilt below this is treated as centred (standard mapping).
+const GAMEPAD_DEADZONE = 0.24;
 
 export class PlayScene extends Phaser.Scene {
   constructor() {
@@ -93,6 +95,7 @@ export class PlayScene extends Phaser.Scene {
     this.lastLogicalDir = { x: Math.SQRT1_2, y: -Math.SQRT1_2 };
     this.flipX = false;
     this.pointers = new Map();
+    this.padPrev = [];
     this.heroTinted = false;
     this.enemies = [];
     this.projectiles = [];
@@ -616,6 +619,56 @@ export class PlayScene extends Phaser.Scene {
     if (x === 0 && y === 0) return null;
     const len = Math.hypot(x, y);
     return { x: x / len, y: y / len };
+  }
+
+  /// Reads the first connected gamepad using the standard Gamepad mapping:
+  /// left stick or D-pad to move, A attack, X power, Y lift and Start to leave
+  /// the run. Buttons report presses made since the previous frame so holding
+  /// one does not retrigger. Returns null when no pad is connected.
+  readGamepad() {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      return null;
+    }
+    let pad = null;
+    for (const candidate of navigator.getGamepads()) {
+      if (candidate && candidate.connected) {
+        pad = candidate;
+        break;
+      }
+    }
+    if (!pad) {
+      this.padPrev = [];
+      return null;
+    }
+
+    const buttons = pad.buttons || [];
+    const down = (i) => {
+      const b = buttons[i];
+      return !!b && (b.pressed || b.value > 0.5);
+    };
+    const prev = this.padPrev || [];
+    const now = [];
+    for (let i = 0; i < buttons.length; i++) now.push(down(i));
+    this.padPrev = now;
+    const just = (i) => !!now[i] && !prev[i];
+
+    const axes = pad.axes || [];
+    let x = Math.abs(axes[0] || 0) > GAMEPAD_DEADZONE ? axes[0] : 0;
+    let y = Math.abs(axes[1] || 0) > GAMEPAD_DEADZONE ? axes[1] : 0;
+    const dpadX = (down(15) ? 1 : 0) - (down(14) ? 1 : 0);
+    const dpadY = (down(13) ? 1 : 0) - (down(12) ? 1 : 0);
+    if (dpadX !== 0 || dpadY !== 0) {
+      x = dpadX;
+      y = dpadY;
+    }
+    const mag = Math.hypot(x, y);
+    return {
+      move: mag > 0 ? { x: x / mag, y: y / mag } : null,
+      attack: just(0),
+      power: just(2) || just(5),
+      interact: just(3),
+      exit: just(9)
+    };
   }
 
   gestureVector() {
@@ -2374,10 +2427,12 @@ export class PlayScene extends Phaser.Scene {
 
     this.elapsed += delta;
 
-    // Movement: keyboard first, otherwise the floating drag gesture.
+    // Movement: keyboard first, then gamepad, otherwise the drag gesture.
     const key = this.keyboardVector();
-    const drag = key ? null : this.gestureVector();
-    const move = key || drag;
+    const pad = this.readGamepad();
+    const padMove = pad ? pad.move : null;
+    const drag = key || padMove ? null : this.gestureVector();
+    const move = key || padMove || drag;
 
     const heroCell = cellFromLogical(this.heroBody.x, this.heroBody.y);
     const inOoze = this.oozeTiles.some((o) => o.x === heroCell.x && o.y === heroCell.y);
@@ -2428,6 +2483,16 @@ export class PlayScene extends Phaser.Scene {
       this.usePower();
     }
     if (Phaser.Input.Keyboard.JustDown(this.interactKey)) this.useLift();
+
+    if (pad) {
+      if (pad.attack) this.tryAttack();
+      if (pad.power) this.usePower();
+      if (pad.interact) this.useLift();
+      if (pad.exit) {
+        this.exitToBuilder();
+        return;
+      }
+    }
 
     this.updatePropVisuals(time);
     this.updateEnemies(time, delta);

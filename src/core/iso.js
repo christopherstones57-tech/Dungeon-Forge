@@ -40,14 +40,21 @@ export function worldToCell(wx, wy) {
   return { x: Math.floor(along + across), y: Math.floor(along - across) };
 }
 
-/// Depth for tile art. Actors use `actorDepth`, which adds a small bias so they
-/// always stand on top of the tile beneath their feet.
+/// Depth for tile art. Actors use `actorDepth`, which sorts them by the cell
+/// they stand in so they stay above their own floor tile but still hide behind
+/// the walls and props of the cells in front.
 export function tileDepth(gx, gy) {
   return gx + gy;
 }
 
 export function actorDepth(lx, ly) {
-  return (lx + ly) / TILE - 1 + 0.12;
+  const cx = Math.floor(lx / TILE);
+  const cy = Math.floor(ly / TILE);
+  const fx = lx / TILE - cx;
+  const fy = ly / TILE - cy;
+  // Above the actor's own cell (cx + cy) and below the cells in front of it
+  // (cx + cy + 1), so a floor tile can never cover the actor while they walk.
+  return cx + cy + 0.12 + (fx + fy) * 0.35;
 }
 
 /// World-pixel position for an actor sprite standing at a logical point.
