@@ -15,6 +15,7 @@ import {
   worldToCell,
   project,
   tileDepth,
+  floorDepth,
   cameraBounds
 } from '../core/iso.js';
 import { TILE, TILE_DEFS, PALETTE_TILES, tileTexture } from '../core/tiles.js';
@@ -307,7 +308,7 @@ export class BuilderScene extends Phaser.Scene {
     const img = this.add.image(center.x, center.y + place.offsetY, key);
     img.setOrigin(0.5, 1);
     img.setScale(place.scale);
-    img.setDepth(tileDepth(gx, gy));
+    img.setDepth(place.solid ? tileDepth(gx, gy) : floorDepth(gx, gy) + 0.2);
     if (this.uiCam) this.uiCam.ignore(img);
     return img;
   }

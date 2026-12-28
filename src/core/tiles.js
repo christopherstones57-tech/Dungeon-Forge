@@ -15,6 +15,8 @@ export const TILE = {
 
 // anchorY is the pixel in the texture that sits on the tile's floor-diamond
 // centre. lift is how far the artwork rises above that point (used by picking).
+// ground marks tiles that lie flat on the floor and render in the ground layer
+// below every actor, so they can never draw over a character's feet.
 export const TILE_DEFS = {
   [TILE.VOID]: {
     id: TILE.VOID,
@@ -30,6 +32,7 @@ export const TILE_DEFS = {
     name: 'Stone',
     walkable: true,
     solid: false,
+    ground: true,
     anchorY: 16,
     lift: 0,
     textures: ['tile-stone-0', 'tile-stone-1', 'tile-stone-2']
@@ -39,6 +42,7 @@ export const TILE_DEFS = {
     name: 'Cave',
     walkable: true,
     solid: false,
+    ground: true,
     anchorY: 16,
     lift: 0,
     textures: ['tile-cave-0', 'tile-cave-1', 'tile-cave-2']
@@ -67,6 +71,7 @@ export const TILE_DEFS = {
     walkable: true,
     solid: false,
     hazard: true,
+    ground: true,
     anchorY: 29,
     lift: 10,
     textures: ['tile-spikes']
@@ -95,6 +100,7 @@ export const TILE_DEFS = {
     walkable: true,
     solid: false,
     exit: true,
+    ground: true,
     anchorY: 34,
     lift: 12,
     textures: ['tile-exit-0', 'tile-exit-1', 'tile-exit-2', 'tile-exit-3']
@@ -104,6 +110,7 @@ export const TILE_DEFS = {
     name: 'Lift',
     walkable: true,
     solid: false,
+    ground: true,
     anchorY: 16,
     lift: 0,
     textures: ['tile-lift-0', 'tile-lift-1', 'tile-lift-2', 'tile-lift-3']

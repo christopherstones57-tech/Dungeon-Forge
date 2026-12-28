@@ -3,7 +3,7 @@
 // panning creates the tiles that scroll in and drops the ones that leave.
 
 import { TILE, TILE_DEFS, tileTexture } from './tiles.js';
-import { GRID, cellCenter, worldToCell, tileDepth } from './iso.js';
+import { GRID, cellCenter, worldToCell, tileDepth, floorDepth } from './iso.js';
 import { getTile } from './level.js';
 
 export class TileView {
@@ -97,7 +97,7 @@ export class TileView {
     const center = cellCenter(gx, gy);
     const img = this.scene.add.image(center.x, center.y, key);
     img.setOrigin(0.5, def.anchorY / img.height);
-    img.setDepth(tileDepth(gx, gy));
+    img.setDepth(def.ground ? floorDepth(gx, gy) : tileDepth(gx, gy));
     const entry = { img, gx, gy, tileId };
     this.entries.set(this.key(gx, gy), entry);
     if (this.onCreate) this.onCreate(entry);

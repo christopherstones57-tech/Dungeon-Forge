@@ -47,6 +47,16 @@ export function tileDepth(gx, gy) {
   return gx + gy;
 }
 
+/// Flat ground tiles (floors, lifts, spikes, portals) and ground decals live on
+/// their own layer far below the sorted actors, walls and props. Their diamonds
+/// reach into the neighbouring cells, so at this depth they can never cover a
+/// character's feet when it stands at a tile's edge.
+export const FLOOR_LAYER = -10000;
+
+export function floorDepth(gx, gy) {
+  return FLOOR_LAYER + gx + gy;
+}
+
 export function actorDepth(lx, ly) {
   const cx = Math.floor(lx / TILE);
   const cy = Math.floor(ly / TILE);

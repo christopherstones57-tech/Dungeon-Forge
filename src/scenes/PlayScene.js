@@ -16,6 +16,7 @@ import {
   actorScreen,
   cellFromLogical,
   tileDepth,
+  floorDepth,
   actorDepth,
   cameraBounds,
   playZoom
@@ -491,7 +492,9 @@ export class PlayScene extends Phaser.Scene {
       const img = this.add.sprite(center.x, center.y + place.offsetY, keys[0]);
       img.setOrigin(0.5, 1);
       img.setScale(place.scale);
-      img.setDepth(tileDepth(prop.x, prop.y));
+      // Walkable floor props share the ground layer; solid blocks sort like
+      // walls so the hero can pass behind them.
+      img.setDepth(place.solid ? tileDepth(prop.x, prop.y) : floorDepth(prop.x, prop.y) + 0.2);
       this.propSprites.push({ img, keys, frame: 0 });
       if (place.solid) {
         const lc = tileLogical(prop.x, prop.y);
@@ -1423,7 +1426,7 @@ export class PlayScene extends Phaser.Scene {
     const c = cellCenter(cx, cy);
     const sprite = this.add
       .image(c.x, c.y + 3, 'fx-ooze')
-      .setDepth(tileDepth(cx, cy) + 0.25)
+      .setDepth(floorDepth(cx, cy) + 0.25)
       .setAlpha(0.85);
     this.oozeTiles.push({ x: cx, y: cy, until: this.time.now + 4200, sprite });
   }
@@ -1442,7 +1445,7 @@ export class PlayScene extends Phaser.Scene {
     const c = cellCenter(cx, cy);
     const sprite = this.add
       .image(c.x, c.y - 4, 'fx-burn')
-      .setDepth(tileDepth(cx, cy) + 0.3)
+      .setDepth(floorDepth(cx, cy) + 0.3)
       .setScale(1.1);
     this.burnTiles.push({ x: cx, y: cy, until, sprite });
   }
