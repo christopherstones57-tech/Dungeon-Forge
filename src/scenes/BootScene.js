@@ -1,10 +1,20 @@
-// The starting screen. Replace it with your game.
-//
-// A scene is the unit of a Phaser game: preload() loads its assets, create()
-// builds the objects, update(time, delta) runs once per frame. Add more scenes
-// under src/scenes/ and list them in main.js.
+// First scene to run: builds every texture procedurally, registers the UI icons
+// and hands over to the title screen. There are no image files to load.
 
-import { themeValue, themeColor, onThemeChange } from '../theme.js';
+import { buildArt } from '../core/art.js';
+import { buildHeroArt } from '../sprites/heroes.js';
+import { registerIcons } from '../icons.js';
+import { UI } from '../sprites/palette.js';
+
+const ICONS = [
+  'play', 'hammer', 'house', 'rotate-ccw', 'heart', 'skull', 'trophy',
+  'swords', 'eraser', 'hand', 'arrow-left', 'sparkles', 'shield',
+  'paintbrush', 'pencil', 'paint-bucket', 'pipette', 'copy', 'clipboard-paste',
+  'trash-2', 'flip-horizontal', 'layers', 'save', 'plus', 'chevron-left',
+  'chevron-right', 'box', 'undo-2', 'redo-2', 'minus', 'square',
+  'flame', 'chevrons-right', 'wind', 'chevrons-up-down', 'arrow-up-down',
+  'music', 'volume-2', 'link'
+];
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -12,42 +22,10 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    this.title = this.add
-      .text(0, 0, 'Ready to build.', {
-        fontFamily: '-apple-system, system-ui, sans-serif',
-        fontSize: '20px',
-        fontStyle: '600'
-      })
-      .setOrigin(0.5);
-
-    this.subtitle = this.add
-      .text(0, 0, 'Ask for anything to see this change.', {
-        fontFamily: '-apple-system, system-ui, sans-serif',
-        fontSize: '14px'
-      })
-      .setOrigin(0.5);
-
-    this.applyTheme();
-    onThemeChange(() => this.applyTheme());
-
-    // RESIZE mode means the canvas follows the panel, so anything positioned
-    // from the screen size has to be repositioned when that size changes.
-    this.scale.on('resize', this.layout, this);
-    this.layout(this.scale.gameSize);
-  }
-
-  layout(gameSize) {
-    const { width, height } = gameSize;
-    // The camera does not follow the canvas on its own under RESIZE.
-    this.cameras.resize(width, height);
-
-    this.title.setPosition(width / 2, height / 2 - 12);
-    this.subtitle.setPosition(width / 2, height / 2 + 16);
-  }
-
-  applyTheme() {
-    this.cameras.main.setBackgroundColor(themeColor('--bg'));
-    this.title.setColor(themeValue('--fg'));
-    this.subtitle.setColor(themeValue('--muted'));
+    this.cameras.main.setBackgroundColor(UI.bg);
+    buildArt(this);
+    buildHeroArt(this);
+    registerIcons(this, ICONS, 24, '#ffffff');
+    this.scene.start('Menu');
   }
 }

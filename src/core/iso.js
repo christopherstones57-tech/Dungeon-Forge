@@ -1,0 +1,79 @@
+// Isometric projection for the 128×128 dungeon grid.
+//
+// Gameplay (movement, collision, enemy AI) happens in a plain top-down "logical"
+// grid measured in logical pixels (TILE = 32). This module turns those logical
+// positions into the staggered 64×32 diamond world that the camera draws.
+
+export const GRID = 128;
+export const TILE = 32;
+export const HALF_TILE = TILE / 2;
+export const TILE_W = 64;
+export const TILE_H = 32;
+export const HALF_W = TILE_W / 2;
+export const HALF_H = TILE_H / 2;
+
+/// Projects a logical point (u, v) to iso world pixels. The centre of tile
+/// (gx, gy) lands exactly on (gx - gy) * 32, (gx + gy) * 16.
+export function project(u, v) {
+  return { x: u - v, y: 0.5 * (u + v) - HALF_H };
+}
+
+/// Screen-space centre of a tile (its floor diamond centre).
+export function cellCenter(gx, gy) {
+  return { x: (gx - gy) * HALF_W, y: (gx + gy) * HALF_H };
+}
+
+/// Centre of a tile in logical top-down coordinates.
+export function tileLogical(gx, gy) {
+  return { x: (gx + 0.5) * TILE, y: (gy + 0.5) * TILE };
+}
+
+/// The grid cell a logical point lies in.
+export function cellFromLogical(lx, ly) {
+  return { x: Math.floor(lx / TILE), y: Math.floor(ly / TILE) };
+}
+
+/// Converts an iso world point back to tile coordinates (floors included).
+export function worldToCell(wx, wy) {
+  const along = (wy + HALF_H) / TILE; // 0.5 * (u + v) / TILE
+  const across = wx / (2 * TILE); // 0.5 * (u - v) / TILE
+  return { x: Math.floor(along + across), y: Math.floor(along - across) };
+}
+
+/// Depth for tile art. Actors use `actorDepth`, which adds a small bias so they
+/// always stand on top of the tile beneath their feet.
+export function tileDepth(gx, gy) {
+  return gx + gy;
+}
+
+export function actorDepth(lx, ly) {
+  return (lx + ly) / TILE - 1 + 0.12;
+}
+
+/// World-pixel position for an actor sprite standing at a logical point.
+export function actorScreen(lx, ly) {
+  const p = project(lx, ly);
+  return { x: p.x, y: p.y + 5 };
+}
+
+/// The logical world-space bounds of the whole board.
+export function logicalBounds() {
+  return { x: 0, y: 0, width: GRID * TILE, height: GRID * TILE };
+}
+
+/// Camera bounds with padding around the iso board.
+export function cameraBounds() {
+  const reach = (GRID - 1) * HALF_W;
+  const bottom = (GRID - 1) * TILE_H + 16;
+  return {
+    x: -reach - 180,
+    y: -180,
+    width: reach * 2 + 360,
+    height: bottom + 180 + 240
+  };
+}
+
+/// A camera zoom that keeps the hero readable on any panel size.
+export function playZoom(width, height) {
+  return Phaser.Math.Clamp(Math.min(width, height) / 330, 1.35, 2.15);
+}
