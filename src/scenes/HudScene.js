@@ -1,12 +1,13 @@
 // Compact in-play HUD rendered in its own scene above the action: the hero's
 // portrait, health hearts and power cooldown button, the remaining enemy
-// count, a minimap of the whole floor, a short controls hint and an escape
-// hatch back to the level editor.
+// count, a minimap of the whole floor, a short controls hint and a top-right
+// exit back to the level editor (builder app) or the start screen (finished game).
 
 import { UI } from '../sprites/palette.js';
 import { makeButton, drawRoundPanel, bodyStyle, displayStyle, isTouchDevice } from '../core/ui.js';
 import { GRID, TILE as ISO_TILE } from '../core/iso.js';
 import { renderMinimap } from '../core/minimap.js';
+import { isFinishedGame } from '../core/finished.js';
 
 export class HudScene extends Phaser.Scene {
   constructor() {
@@ -19,6 +20,7 @@ export class HudScene extends Phaser.Scene {
 
   create() {
     this.play = this.scene.get(this.playKey);
+    this.finishedGame = isFinishedGame();
     this.touch = isTouchDevice();
     this.lastHealth = -1;
     this.lastAlive = -1;
@@ -57,17 +59,17 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(10);
 
-    this.editButton = makeButton(this, {
+    this.exitButton = makeButton(this, {
       x: 0,
       y: 0,
       w: 98,
       h: 38,
-      label: 'Editor',
-      icon: 'hammer',
+      label: this.finishedGame ? 'Title' : 'Editor',
+      icon: this.finishedGame ? 'house' : 'hammer',
       iconSize: 18,
       variant: 'secondary',
       fontSize: 14,
-      onClick: () => this.leaveToEditor()
+      onClick: () => this.leaveRun()
     }).setDepth(20);
 
     this.hintText = this.add
@@ -175,9 +177,9 @@ export class HudScene extends Phaser.Scene {
     this.layout(this.scale.gameSize);
   }
 
-  leaveToEditor() {
+  leaveRun() {
     const play = this.play;
-    if (play && typeof play.exitToBuilder === 'function') play.exitToBuilder();
+    if (play && typeof play.leaveRun === 'function') play.leaveRun();
   }
 
   onResize(gameSize) {
@@ -256,10 +258,10 @@ export class HudScene extends Phaser.Scene {
     this.enemyIcon.setPosition(enemyX + 14 + enemyIconSize / 2, enemyY + enemyH / 2);
     this.enemyText.setPosition(enemyX + 14 + enemyIconSize + 5, enemyY + enemyH / 2);
 
-    // Editor button (top-right).
-    this.editButton.setPosition(w - 12 - this.editButton.buttonWidth / 2, 12 + 19);
+    // Exit button (top-right): Editor in the builder app, Title in a finished game.
+    this.exitButton.setPosition(w - 12 - this.exitButton.buttonWidth / 2, 12 + 19);
 
-    // Minimap tucked under the Editor button in the top-right corner.
+    // Minimap tucked under the exit button in the top-right corner.
     const mapSize = compact ? 76 : 88;
     const mapX = w - 12 - mapSize;
     const mapY = 12 + 38 + 8;
@@ -298,7 +300,9 @@ export class HudScene extends Phaser.Scene {
     } else if (w < 640) {
       this.hintText.setText('WASD Move · Space Attack · E Power · F Lift');
     } else {
-      this.hintText.setText('WASD / Arrows  Move   ·   Space  Attack   ·   E / Shift  Power   ·   F  Lift   ·   Esc  Editor');
+      this.hintText.setText(
+        `WASD / Arrows  Move   ·   Space  Attack   ·   E / Shift  Power   ·   F  Lift   ·   Esc  ${this.finishedGame ? 'Title' : 'Editor'}`
+      );
     }
     const hintPadX = 14;
     const hintW = Math.min(w - 20, this.hintText.width + hintPadX * 2);

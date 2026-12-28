@@ -5,6 +5,8 @@
 // call tickMusic() every frame; the library lives in localStorage under
 // MUSIC_KEY so an exported game can embed it as-is.
 
+import { isFinishedGame, finishedField } from './finished.js';
+
 export const MUSIC_KEY = 'dungeon-forge-music-v1';
 export const STEPS_PER_PAGE = 16;
 export const MAX_PAGES = 4;
@@ -176,34 +178,45 @@ function starterSong() {
   return song;
 }
 
-export function loadMusicLibrary() {
-  try {
-    const raw = localStorage.getItem(MUSIC_KEY);
-    if (raw) {
-      const data = JSON.parse(raw);
-      const songs = [];
-      const seen = new Set();
-      if (Array.isArray(data?.songs)) {
-        for (const entry of data.songs) {
-          const song = decodeSong(entry);
-          if (seen.has(song.id)) song.id = makeSongId();
-          seen.add(song.id);
-          songs.push(song);
-        }
-      }
-      if (songs.length) {
-        return {
-          version: 1,
-          songs,
-          menuThemeId:
-            typeof data.menuThemeId === 'string' && seen.has(data.menuThemeId)
-              ? data.menuThemeId
-              : null
-        };
-      }
+function libraryFromData(data) {
+  const songs = [];
+  const seen = new Set();
+  if (Array.isArray(data?.songs)) {
+    for (const entry of data.songs) {
+      const song = decodeSong(entry);
+      if (seen.has(song.id)) song.id = makeSongId();
+      seen.add(song.id);
+      songs.push(song);
     }
-  } catch (err) {
-    // Private browsing or a corrupt save: fall back to the starter song.
+  }
+  if (!songs.length) return null;
+  return {
+    version: 1,
+    songs,
+    menuThemeId:
+      typeof data.menuThemeId === 'string' && seen.has(data.menuThemeId) ? data.menuThemeId : null
+  };
+}
+
+export function loadMusicLibrary() {
+  // A finished game reads its baked songs, never an editable local save.
+  if (isFinishedGame()) {
+    try {
+      const lib = libraryFromData(finishedField('music'));
+      if (lib) return lib;
+    } catch (err) {
+      // Fall through to the starter song.
+    }
+  } else {
+    try {
+      const raw = localStorage.getItem(MUSIC_KEY);
+      if (raw) {
+        const lib = libraryFromData(JSON.parse(raw));
+        if (lib) return lib;
+      }
+    } catch (err) {
+      // Private browsing or a corrupt save: fall back to the starter song.
+    }
   }
   const song = starterSong();
   return { version: 1, songs: [song], menuThemeId: song.id };

@@ -1,0 +1,10 @@
+{
+  "name": "dungeon-forge",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Dungeon Forge — isometric dungeon builder and action game",
+  "scripts": {
+    "stage-finished": "node scripts/stage-finished.mjs"
+  }
+}

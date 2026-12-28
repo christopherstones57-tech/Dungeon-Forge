@@ -86,9 +86,9 @@ export class ExportScene extends Phaser.Scene {
     return [
       '1  Tap Download and save the ZIP file.',
       '2  On a Windows PC, unzip it (right-click → Extract All).',
-      '3  To build the standalone exe: install Node.js once from nodejs.org, then double-click build-exe.bat. The finished exe appears in the dist folder.',
-      '4  Double-click "Dungeon Forge.exe" to play. The exe is self-contained: it needs no Node.js and no internet.',
-      'Tip: start-game.bat opens the game straight away after a one-time setup.'
+      '3  Install Node.js once from nodejs.org, then double-click build-exe.bat. The finished exe appears in the dist folder.',
+      '4  Double-click "Dungeon Forge.exe" to play. It opens on a start screen with the game name and PRESS START TO PLAY.',
+      'The exported game is locked as a finished game: no Level Builder or studios, and no Node.js or internet needed once built.'
     ];
   }
 
@@ -178,7 +178,7 @@ export class ExportScene extends Phaser.Scene {
     this.addWrapped(
       margin + 14,
       y + 32,
-      'Everything you have made is baked into the download, so the app opens on your dungeon.',
+      'A locked, finished game: your title screen, your dungeon, no editors.',
       panelW - 28,
       11,
       '#a7a1c0'
@@ -249,7 +249,7 @@ export class ExportScene extends Phaser.Scene {
     this.addWrapped(
       leftX + 16,
       top + 36,
-      'Everything you have made is baked into the download, so the app opens on your dungeon.',
+      'A locked, finished game: your title screen, your dungeon, no editors.',
       leftW - 32,
       12,
       '#a7a1c0'

@@ -2,7 +2,9 @@
 // sprites, music, sound effects and selected hero are collected from local
 // storage, copied alongside the game's own runtime files (fetched from the
 // project manifest) into an offline HTML5 build, and wrapped in a tiny Electron
-// shell with .bat scripts that either launch it or package a single .exe.
+// shell with .bat scripts that either launch it or package a single .exe. The
+// exported build is marked finished: it boots to a locked start screen with the
+// game's name and PRESS START TO PLAY, and carries no builder or studios.
 
 import { exportLevelData } from './level.js';
 import { exportSpriteData } from '../sprites/library.js';
@@ -10,6 +12,7 @@ import { exportMusicData } from './music.js';
 import { exportSfxData } from './sfx.js';
 import { loadSelectedHero, HERO_BY_ID } from '../sprites/heroes.js';
 import { createZip, textBytes } from './zip.js';
+import { FINISHED_GAME_NAME } from './finished.js';
 
 export const EXPORT_FILENAME = 'DungeonForge-Windows-App.zip';
 const WRAPPER_DIR = 'DungeonForge-Windows';
@@ -23,6 +26,8 @@ export function collectExportData() {
   const hero = loadSelectedHero();
   return {
     seed: `export-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    finished: true,
+    gameName: FINISHED_GAME_NAME,
     level,
     sprites,
     music,
@@ -311,6 +316,8 @@ function readmeText(summary) {
     '===========================================',
     '',
     'This folder holds your exported game as a self-contained offline build.',
+    'It opens on a start screen with the game name and PRESS START TO PLAY,',
+    'and runs as a complete game: there is no level builder or editor.',
     '',
     'Included content:',
     `  - Level: ${summary.floors} floor(s), ${summary.tiles} painted tiles, ${summary.enemies} enemies`,
@@ -332,14 +339,15 @@ function readmeText(summary) {
     '     That exe is fully self-contained: it needs no Node.js and no internet.',
     '',
     'WHAT IS INSIDE',
-    '  game\\      the complete offline game: your level, sprites, music, effects and hero',
+    '  game\\      the complete offline finished game: your level, sprites, music, effects and hero,',
+    '              locked and played from the start screen (no builder or studios)',
     '  main.js     the Electron window that serves the game locally',
     '  package.json  app settings and build target (portable Windows exe)',
     '  build-exe.bat  packages the single portable exe into dist\\',
     '  start-game.bat  runs the game window without packaging',
     '',
-    'You can copy the whole folder to any Windows PC. Saved progress in the',
-    'standalone app is kept in its own app data folder, separate from the browser.',
+    'You can copy the whole folder to any Windows PC. The exported content is',
+    'baked in and cannot be edited from inside the game.',
     ''
   ].join('\r\n');
 }

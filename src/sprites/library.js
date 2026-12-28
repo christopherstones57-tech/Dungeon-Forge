@@ -2,6 +2,8 @@
 // sprites drawn in the game, kept in localStorage and turned into canvas
 // textures on demand for the studio preview, the level editor and Play mode.
 
+import { isFinishedGame, finishedField } from '../core/finished.js';
+
 export const SPRITE_SIZE = 24;
 export const PIXELS = SPRITE_SIZE * SPRITE_SIZE;
 export const FRAME_COUNT = 4;
@@ -118,25 +120,41 @@ export function decodeSprite(data) {
   };
 }
 
+function emptyLibrary() {
+  return { sprites: [], custom: [] };
+}
+
+function libraryFromData(data) {
+  const lib = emptyLibrary();
+  if (Array.isArray(data?.sprites)) {
+    for (const entry of data.sprites) {
+      if (!entry || typeof entry.id !== 'string') continue;
+      lib.sprites.push(decodeSprite(entry));
+    }
+  }
+  if (Array.isArray(data?.custom)) {
+    lib.custom = data.custom.filter((c) => Number.isInteger(c)).slice(0, 4);
+  }
+  return lib;
+}
+
 export function loadLibrary() {
-  const lib = { sprites: [], custom: [] };
+  // A finished game reads its baked library, never an editable local save.
+  if (isFinishedGame()) {
+    try {
+      return libraryFromData(finishedField('sprites'));
+    } catch (err) {
+      return emptyLibrary();
+    }
+  }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return lib;
-    const data = JSON.parse(raw);
-    if (Array.isArray(data?.sprites)) {
-      for (const entry of data.sprites) {
-        if (!entry || typeof entry.id !== 'string') continue;
-        lib.sprites.push(decodeSprite(entry));
-      }
-    }
-    if (Array.isArray(data?.custom)) {
-      lib.custom = data.custom.filter((c) => Number.isInteger(c)).slice(0, 4);
-    }
+    if (!raw) return emptyLibrary();
+    return libraryFromData(JSON.parse(raw));
   } catch (err) {
     // Private browsing or full storage: the studio still works for this session.
   }
-  return lib;
+  return emptyLibrary();
 }
 
 /// The plain JSON form of the sprite library, ready to store or export.

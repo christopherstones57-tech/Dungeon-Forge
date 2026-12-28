@@ -6,6 +6,7 @@ import { buildHeroArt } from '../sprites/heroes.js';
 import { registerIcons } from '../icons.js';
 import { UI } from '../sprites/palette.js';
 import { applyExportData } from '../core/exportdata.js';
+import { isFinishedGame } from '../core/finished.js';
 
 const ICONS = [
   'play', 'hammer', 'house', 'rotate-ccw', 'heart', 'skull', 'trophy',
@@ -25,11 +26,12 @@ export class BootScene extends Phaser.Scene {
   create() {
     this.cameras.main.setBackgroundColor(UI.bg);
     // Exported standalone builds carry their content in window.DUNGEON_FORGE_EXPORT;
-    // seed local storage before any scene reads levels, sprites, music or effects.
+    // seed local storage before any scene reads levels, sprites, music or effects
+    // (finished builds read the payload directly instead).
     applyExportData();
     buildArt(this);
     buildHeroArt(this);
     registerIcons(this, ICONS, 24, '#ffffff');
-    this.scene.start('Menu');
+    this.scene.start(isFinishedGame() ? 'Start' : 'Menu');
   }
 }

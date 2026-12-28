@@ -2,6 +2,7 @@
 // in scenes under src/scenes/.
 
 import { BootScene } from './scenes/BootScene.js';
+import { StartScene } from './scenes/StartScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
 import { BuilderScene } from './scenes/BuilderScene.js';
 import { PlayScene } from './scenes/PlayScene.js';
@@ -11,6 +12,26 @@ import { SpriteStudioScene } from './scenes/SpriteStudioScene.js';
 import { MusicScene } from './scenes/MusicScene.js';
 import { SfxScene } from './scenes/SfxScene.js';
 import { ExportScene } from './scenes/ExportScene.js';
+import { isFinishedGame } from './core/finished.js';
+
+// A finished build (exported Windows game or staged release) only registers the
+// play scenes: Boot → Start → Play → Result. The builder, studios, music maker,
+// SFX maker and export panel do not exist there, so the game cannot be edited.
+const finished = isFinishedGame();
+const scenes = finished
+  ? [BootScene, StartScene, PlayScene, HudScene, ResultScene]
+  : [
+      BootScene,
+      MenuScene,
+      BuilderScene,
+      PlayScene,
+      HudScene,
+      ResultScene,
+      SpriteStudioScene,
+      MusicScene,
+      SfxScene,
+      ExportScene
+    ];
 
 // On window so the running game can be inspected from outside the module graph.
 window.game = new Phaser.Game({
@@ -45,5 +66,5 @@ window.game = new Phaser.Game({
     activePointers: 3
   },
 
-  scene: [BootScene, MenuScene, BuilderScene, PlayScene, HudScene, ResultScene, SpriteStudioScene, MusicScene, SfxScene, ExportScene]
+  scene: scenes
 });

@@ -12,6 +12,7 @@ import {
   isTouchDevice
 } from '../core/ui.js';
 import { loadMusicLibrary, playTheme, tickMusic } from '../core/music.js';
+import { isFinishedGame } from '../core/finished.js';
 
 function formatTime(ms) {
   const total = Math.max(0, ms || 0) / 1000;
@@ -162,7 +163,7 @@ export class ResultScene extends Phaser.Scene {
   toTitle() {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.start('Menu');
+    this.scene.start(isFinishedGame() ? 'Start' : 'Menu');
   }
 
   onResize(gameSize) {

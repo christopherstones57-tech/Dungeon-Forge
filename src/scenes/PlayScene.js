@@ -39,6 +39,7 @@ import {
 import { haptic } from '../haptics.js';
 import { playTheme, tickMusic } from '../core/music.js';
 import { LightingLayer, FX_TOP } from '../core/lighting.js';
+import { isFinishedGame } from '../core/finished.js';
 
 const INVULN_MS = 1000;
 const ROOT_MS = 1300;
@@ -183,7 +184,7 @@ export class PlayScene extends Phaser.Scene {
     this.powerKeyAlt = this.input.keyboard.addKey('SHIFT');
     this.interactKey = this.input.keyboard.addKey('F');
     this.input.keyboard.addCapture('SPACE,UP,DOWN,LEFT,RIGHT');
-    this.input.keyboard.on('keydown-ESC', () => this.exitToBuilder());
+    this.input.keyboard.on('keydown-ESC', () => this.leaveRun());
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.onPointerUp, this);
@@ -2645,7 +2646,7 @@ export class PlayScene extends Phaser.Scene {
       if (pad.power) this.usePower();
       if (pad.interact) this.useLift();
       if (pad.exit) {
-        this.exitToBuilder();
+        this.leaveRun();
         return;
       }
     }
@@ -2668,7 +2669,9 @@ export class PlayScene extends Phaser.Scene {
 
   // --- Leaving the run -------------------------------------------------------
 
-  exitToBuilder() {
+  /// Esc or gamepad Start leaves the run: back to the level editor in the
+  /// builder app, or to the start screen in a finished game.
+  leaveRun() {
     if (this.leaving) return;
     this.leaving = true;
     this.ended = true;
@@ -2677,7 +2680,7 @@ export class PlayScene extends Phaser.Scene {
       if (enemy.go && enemy.go.body) enemy.go.setVelocity(0, 0);
     }
     if (this.scene.isActive('Hud')) this.scene.stop('Hud');
-    this.scene.start('Builder');
+    this.scene.start(isFinishedGame() ? 'Start' : 'Builder');
   }
 
   endGame(won) {

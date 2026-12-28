@@ -7,6 +7,7 @@ import { PixelBuffer, renderPixelBuffer } from '../core/PixelRenderer.js';
 import { KNIGHT_PALETTE } from './palette.js';
 import { findSprite, spriteKeys } from './library.js';
 import { drawKnightBuffer, drawKnightBackBuffer } from '../core/art.js';
+import { isFinishedGame, finishedField } from '../core/finished.js';
 
 export const HERO_STORAGE_KEY = 'dungeon-forge-hero-v1';
 const FRAME_PIXELS = 24 * 24;
@@ -563,6 +564,11 @@ export function heroFrames(heroId) {
 // --- Selection & sprite resolution -------------------------------------------
 
 export function loadSelectedHero() {
+  // A finished game always plays the hero baked into the export.
+  if (isFinishedGame()) {
+    const baked = finishedField('hero');
+    return typeof baked === 'string' && HERO_BY_ID[baked] ? baked : HERO_DEFS[0].id;
+  }
   try {
     const id = localStorage.getItem(HERO_STORAGE_KEY);
     return HERO_BY_ID[id] ? id : HERO_DEFS[0].id;
@@ -572,7 +578,7 @@ export function loadSelectedHero() {
 }
 
 export function saveSelectedHero(id) {
-  if (!HERO_BY_ID[id]) return;
+  if (!HERO_BY_ID[id] || isFinishedGame()) return;
   try {
     localStorage.setItem(HERO_STORAGE_KEY, id);
   } catch (err) {

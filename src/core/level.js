@@ -1,5 +1,6 @@
 import { TILE, TILE_DEFS, isWalkable, isHazard, isExit } from './tiles.js';
 import { GRID } from './iso.js';
+import { isFinishedGame, finishedField } from './finished.js';
 
 export const SAVE_KEY = 'dungeon-forge-level-v1';
 // A level can stack up to four floors that share the same 128×128 grid.
@@ -679,42 +680,55 @@ function sanitizeLifts(level) {
   }
 }
 
+/// Rebuilds a level from its saved JSON form, or returns null when the data is
+/// missing or unreadable.
+function levelFromData(data) {
+  const level = blankLevel();
+
+  if (data && data.version === 2 && Array.isArray(data.floors) && data.floors.length) {
+    const first = loadFloor(data.floors[0], null);
+    if (!first) return null;
+    const wanted = Number.isInteger(data.floorCount) ? data.floorCount : data.floors.length;
+    const count = Math.max(1, Math.min(MAX_FLOORS, wanted, data.floors.length));
+    level.floors = [first];
+    for (let i = 1; i < count; i++) {
+      const floor = loadFloor(data.floors[i], null);
+      level.floors.push(floor || blankFloor());
+    }
+    level.floorCount = level.floors.length;
+  } else if (data && readTiles(data.tiles)) {
+    // Single-floor save from before the map had storeys.
+    const ground = loadFloor(data, data.slime);
+    if (!ground) return null;
+    level.floors = [ground];
+    level.floorCount = 1;
+  } else {
+    return null;
+  }
+
+  level.start = validPoint(data.start) ? { x: data.start.x, y: data.start.y } : { ...DEFAULT_START };
+  level.heroSprite = typeof data.heroSprite === 'string' ? data.heroSprite : null;
+  level.enemySprite = typeof data.enemySprite === 'string' ? data.enemySprite : null;
+  level.musicId = typeof data.musicId === 'string' ? data.musicId : null;
+  sanitizeLifts(level);
+  return level;
+}
+
 /// Returns the autosaved level, or a fresh sample dungeon on first run. Older
 /// single-floor saves are lifted into the ground floor of the stacked layout.
+/// A finished game reads its baked level directly, so it cannot be edited.
 export function loadLevel() {
+  if (isFinishedGame()) {
+    try {
+      return levelFromData(finishedField('level')) || createSampleLevel();
+    } catch (err) {
+      return createSampleLevel();
+    }
+  }
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createSampleLevel();
-    const data = JSON.parse(raw);
-    const level = blankLevel();
-
-    if (data && data.version === 2 && Array.isArray(data.floors) && data.floors.length) {
-      const first = loadFloor(data.floors[0], null);
-      if (!first) return createSampleLevel();
-      const wanted = Number.isInteger(data.floorCount) ? data.floorCount : data.floors.length;
-      const count = Math.max(1, Math.min(MAX_FLOORS, wanted, data.floors.length));
-      level.floors = [first];
-      for (let i = 1; i < count; i++) {
-        const floor = loadFloor(data.floors[i], null);
-        level.floors.push(floor || blankFloor());
-      }
-      level.floorCount = level.floors.length;
-    } else if (data && readTiles(data.tiles)) {
-      // Single-floor save from before the map had storeys.
-      const ground = loadFloor(data, data.slime);
-      if (!ground) return createSampleLevel();
-      level.floors = [ground];
-      level.floorCount = 1;
-    } else {
-      return createSampleLevel();
-    }
-
-    level.start = validPoint(data.start) ? { x: data.start.x, y: data.start.y } : { ...DEFAULT_START };
-    level.heroSprite = typeof data.heroSprite === 'string' ? data.heroSprite : null;
-    level.enemySprite = typeof data.enemySprite === 'string' ? data.enemySprite : null;
-    level.musicId = typeof data.musicId === 'string' ? data.musicId : null;
-    sanitizeLifts(level);
-    return level;
+    return levelFromData(JSON.parse(raw)) || createSampleLevel();
   } catch (err) {
     return createSampleLevel();
   }

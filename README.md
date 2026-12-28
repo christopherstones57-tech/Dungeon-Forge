@@ -1,10 +1,19 @@
 # Dungeon Forge
 
-Version 0.2.1
+Version 0.3.0
 
 A self-contained isometric dungeon builder and action game. Paint up to 128×128-tile floors and stack four of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, and play the dungeon right away — on a phone, in the browser or in the Windows desktop app.
 
 Everything runs client-side with no build step and no server. Levels, custom sprites, songs, sound effects and settings are saved locally in `localStorage`.
+
+## Finished games vs. the builder
+
+The source app (`index.html`) is the full dungeon builder: menu, Level Builder, Sprites, Music, SFX, Play and Export. A **finished game** — the ZIP produced by Export, and both release downloads (Windows exe and browser build) — is locked and runs only as a complete game:
+
+- It opens on a start screen showing the game's name and **PRESS START TO PLAY** (any key, tap, click or gamepad button starts).
+- Only Boot, Start, Play, HUD and Result are registered; the Level Builder, Sprite Studio, Music, SFX and Export screens are gone, and the in-game top-right button returns to the title screen.
+- The level, sprites, songs, sound effects and hero are baked into `export-data.js` and read directly, never loaded from or written to `localStorage`, so the content cannot be edited.
+- `scripts/stage-finished.mjs <folder>` produces this finished build from the sample dungeon for the release pipeline.
 
 ## Playing and building
 
@@ -15,7 +24,7 @@ Everything runs client-side with no build step and no server. Levels, custom spr
 5. **Sprites** — a 24×24 pixel sprite studio with four animation frames, onion skin, palette tools and custom sprite libraries used by the editor and play mode.
 6. **Music** — a 16-step (four-page) chiptune tracker with pulse lead, triangle bass, harmony and noise drums. Save songs and pick a menu theme and a theme for each level.
 7. **SFX** — a sound-effect synth with waveform, pitch sweep, vibrato, noise mix, envelope and event assignments.
-8. **Export** — builds a Windows standalone app ZIP in the browser with your level, sprites, music, effects and hero baked in, plus an Electron launcher and `.bat` scripts that package a single portable `Dungeon Forge.exe`.
+8. **Export** — builds a Windows standalone app ZIP in the browser with your level, sprites, music, effects and hero baked in, plus an Electron launcher and `.bat` scripts that package a single portable `Dungeon Forge.exe`. The exported ZIP is a finished game: it boots to the start screen with the game's name and PRESS START TO PLAY, with no builder or studios.
 
 ### Dungeons, enemies and bosses
 
@@ -27,23 +36,25 @@ Everything runs client-side with no build step and no server. Levels, custom spr
 
 The game ships two ways:
 
-- **Browser game (Game Jolt HTML5 build):** a zip of `index.html`, `game.json`, `game-files.json`, `src/`, `styles/`, `vendor/` and `assets/` with `index.html` at the root. GitHub Actions (`.github/workflows/windows-exe.yml`) packages it as `Dungeon-Forge-HTML5.zip` and publishes it to the `dist` branch, where the Game Jolt HTML5 upload picks it up.
-- **Windows `.exe`:** a small Tauri (WebView2) wrapper in `desktop/`. The same workflow builds a standalone `Dungeon-Forge-Windows.exe` and publishes it to the `dist` branch alongside the browser zip, where the Game Jolt desktop upload picks it up.
+- **Browser game (Game Jolt HTML5 build):** a staged, finished-game zip with `index.html` at the root, the runtime files and baked `export-data.js`. GitHub Actions (`.github/workflows/windows-exe.yml`) checks syntax, stages the finished build with `scripts/stage-finished.mjs`, packages it as `Dungeon-Forge-HTML5.zip` and publishes it to the `dist` branch and a GitHub release.
+- **Windows `.exe`:** a small Tauri (WebView2) wrapper in `desktop/`. The same workflow stages the finished game, builds a standalone `Dungeon-Forge-Windows.exe` and publishes it alongside the browser zip on the `dist` branch and the GitHub release.
 
-To build the Windows exe locally, copy `index.html`, `game.json`, `game-files.json`, `src/`, `styles/`, `vendor/` and `assets/` into `desktop/app/`, run `npx tauri icon ../assets/icon.png` from `desktop/`, then `npm install` and `npm run build`; the exe lands in `desktop/src-tauri/target/release/`.
+To build the Windows exe locally, run `node scripts/stage-finished.mjs desktop/app` from the repository root, then run `npx tauri icon ../assets/icon.png`, `npm install` and `npm run build` from `desktop/`; the exe lands in `desktop/src-tauri/target/release/`.
 
 ## Project layout
 
 ```
 index.html              App shell (Phaser is a classic script from vendor/)
 game.json               Game metadata
+game-files.json         Runtime files copied into exports and releases
 styles/main.css         Page styling
-src/main.js             Phaser game configuration
-src/core/               Tiles, isometric projection, levels, minimaps, enemy and boss AI, pixel renderer, music and SFX engines, UI helpers
+src/main.js             Phaser game configuration (play-only scenes in finished mode)
+src/core/               Tiles, isometric projection, levels, minimaps, enemy and boss AI, pixel renderer, music and SFX engines, UI helpers and finished-mode helpers
 src/sprites/            Procedural pixel art: heroes, enemies, bosses, palettes and the sprite library
-src/scenes/             Menu, Builder, Play, Hud, Result, Sprite Studio, Music and SFX scenes
+src/scenes/             Menu, Start, Builder, Play, Hud, Result, Sprite Studio, Music, SFX and Export scenes
+scripts/                Finished-game staging and syntax-check scripts
 vendor/                 Phaser 4 runtime and icon symbols (with their licenses)
 assets/icon.png         App icon
 desktop/                Tauri Windows wrapper (src-tauri: Rust shell and config)
-.github/workflows/      GitHub Actions build that produces the Windows .exe and browser HTML5 zip
+.github/workflows/      GitHub Actions build that produces the Windows .exe, browser HTML5 zip and GitHub release
 ```

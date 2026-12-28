@@ -5,6 +5,8 @@
 // filtered noise through an ADSR volume envelope — and the library lives in
 // localStorage under SFX_KEY so an exported game can embed it as-is.
 
+import { isFinishedGame, finishedField } from './finished.js';
+
 export const SFX_KEY = 'dungeon-forge-sfx-v1';
 export const EFFECT_NAME_MAX = 20;
 
@@ -232,29 +234,48 @@ export function nextEffectName(library) {
 
 let cachedLibrary = null;
 
+function libraryFromData(data) {
+  const effects = [];
+  const seen = new Set();
+  if (Array.isArray(data?.effects)) {
+    for (const entry of data.effects) {
+      const fx = decodeEffect(entry);
+      if (seen.has(fx.id)) fx.id = makeEffectId();
+      seen.add(fx.id);
+      effects.push(fx);
+    }
+  }
+  if (!effects.length) return null;
+  const assignments = {};
+  for (const event of SFX_EVENTS) {
+    const id = data?.assignments?.[event];
+    assignments[event] = typeof id === 'string' && seen.has(id) ? id : null;
+  }
+  return { version: 1, effects, assignments };
+}
+
 export function loadSfxLibrary() {
   if (cachedLibrary) return cachedLibrary;
+  // A finished game reads its baked effects, never an editable local save.
+  if (isFinishedGame()) {
+    try {
+      const lib = libraryFromData(finishedField('sfx'));
+      if (lib) {
+        cachedLibrary = lib;
+        return cachedLibrary;
+      }
+    } catch (err) {
+      // Fall through to the starter set.
+    }
+    cachedLibrary = starterSfxLibrary();
+    return cachedLibrary;
+  }
   try {
     const raw = localStorage.getItem(SFX_KEY);
     if (raw) {
-      const data = JSON.parse(raw);
-      const effects = [];
-      const seen = new Set();
-      if (Array.isArray(data?.effects)) {
-        for (const entry of data.effects) {
-          const fx = decodeEffect(entry);
-          if (seen.has(fx.id)) fx.id = makeEffectId();
-          seen.add(fx.id);
-          effects.push(fx);
-        }
-      }
-      if (effects.length) {
-        const assignments = {};
-        for (const event of SFX_EVENTS) {
-          const id = data?.assignments?.[event];
-          assignments[event] = typeof id === 'string' && seen.has(id) ? id : null;
-        }
-        cachedLibrary = { version: 1, effects, assignments };
+      const lib = libraryFromData(JSON.parse(raw));
+      if (lib) {
+        cachedLibrary = lib;
         return cachedLibrary;
       }
     }
