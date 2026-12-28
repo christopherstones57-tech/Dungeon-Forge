@@ -316,10 +316,10 @@ export class HudScene extends Phaser.Scene {
     // upper-middle of the playfield.
     let bossW = Math.min(w - 24, 430);
     const bossH = 46;
-    const rightLimit = w - 16 - radius * 2 - 12;
+    const bossRightLimit = w - 16 - radius * 2 - 12;
     let bossX = Math.round((w - bossW) / 2);
-    if (bossX + bossW > rightLimit) {
-      bossW = Math.max(160, rightLimit - 12);
+    if (bossX + bossW > bossRightLimit) {
+      bossW = Math.max(160, bossRightLimit - 12);
       bossX = 12;
     }
     const bossY = hintY - 10 - bossH;
