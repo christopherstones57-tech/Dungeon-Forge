@@ -27,8 +27,17 @@ jobs:
       - name: Check JavaScript syntax
         run: node scripts/check-syntax.mjs
 
-      - name: Stage the finished game for the desktop app
-        run: node scripts/stage-finished.mjs desktop/app
+      - name: Copy the game into the desktop app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path desktop/app | Out-Null
+          Copy-Item index.html desktop/app/index.html -Force
+          Copy-Item game.json desktop/app/game.json -Force
+          Copy-Item game-files.json desktop/app/game-files.json -Force
+          Copy-Item src desktop/app/src -Recurse -Force
+          Copy-Item styles desktop/app/styles -Recurse -Force
+          Copy-Item vendor desktop/app/vendor -Recurse -Force
+          Copy-Item assets desktop/app/assets -Recurse -Force
 
       - name: Install the Tauri CLI
         working-directory: desktop
@@ -57,11 +66,8 @@ jobs:
       - name: Build the browser (HTML5) zip
         shell: pwsh
         run: |
-          node scripts/stage-finished.mjs out/browser
-          $html = Get-Content out/browser/index.html -Raw
-          if ($html -notmatch 'export-data\.js') { throw 'Finished browser index.html is missing export-data.js' }
-          if (-not (Test-Path out/browser/export-data.js)) { throw 'Finished browser build is missing export-data.js' }
-          Compress-Archive -Path out/browser/* -DestinationPath out/Dungeon-Forge-HTML5.zip -Force
+          if (-not (Test-Path out)) { New-Item -ItemType Directory -Path out | Out-Null }
+          Compress-Archive -Path index.html,game.json,game-files.json,src,styles,vendor,assets -DestinationPath out/Dungeon-Forge-HTML5.zip -Force
           Write-Host "Size: $((Get-Item out/Dungeon-Forge-HTML5.zip).Length) bytes"
 
       - name: Upload the exe artifact
@@ -99,5 +105,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" out/Dungeon-Forge-Windows.exe out/Dungeon-Forge-HTML5.zip --clobber
           else
-            gh release create "$tag" out/Dungeon-Forge-Windows.exe out/Dungeon-Forge-HTML5.zip --target "$GITHUB_SHA" --title "Dungeon Forge ${tag}" --notes "Dungeon Forge ${version} as a finished game: the Windows standalone exe and the browser (HTML5) build both boot to the title screen with PRESS START TO PLAY and run without the level builder or studios."
+            gh release create "$tag" out/Dungeon-Forge-Windows.exe out/Dungeon-Forge-HTML5.zip --target "$GITHUB_SHA" --title "Dungeon Forge ${tag}" --notes "Dungeon Forge ${version}: the full game maker and playable dungeon — Level Builder, Sprite Studio, Music, SFX, Export and Play — for Windows and browser. The Export button in the app bakes a locked finished game (title screen with PRESS START TO PLAY, no builder) for the standalone Windows exe it builds."
           fi

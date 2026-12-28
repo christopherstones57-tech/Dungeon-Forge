@@ -1,19 +1,21 @@
 # Dungeon Forge
 
-Version 0.3.0
+Version 0.3.1
 
 A self-contained isometric dungeon builder and action game. Paint up to 128×128-tile floors and stack four of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, and play the dungeon right away — on a phone, in the browser or in the Windows desktop app.
 
 Everything runs client-side with no build step and no server. Levels, custom sprites, songs, sound effects and settings are saved locally in `localStorage`.
 
-## Finished games vs. the builder
+## The game maker and finished exports
 
-The source app (`index.html`) is the full dungeon builder: menu, Level Builder, Sprites, Music, SFX, Play and Export. A **finished game** — the ZIP produced by Export, and both release downloads (Windows exe and browser build) — is locked and runs only as a complete game:
+The app itself — the source, the FreeMilk preview, and both release downloads (Windows exe and browser build) — is the complete **game maker**: menu, Level Builder, Sprites, Music, SFX, Play and Export.
+
+Only the ZIP produced by **Export** is a **finished game** — the locked product you turn into the standalone Windows exe:
 
 - It opens on a start screen showing the game's name and **PRESS START TO PLAY** (any key, tap, click or gamepad button starts).
 - Only Boot, Start, Play, HUD and Result are registered; the Level Builder, Sprite Studio, Music, SFX and Export screens are gone, and the in-game top-right button returns to the title screen.
 - The level, sprites, songs, sound effects and hero are baked into `export-data.js` and read directly, never loaded from or written to `localStorage`, so the content cannot be edited.
-- `scripts/stage-finished.mjs <folder>` produces this finished build from the sample dungeon for the release pipeline.
+- `scripts/stage-finished.mjs <folder>` can stage this finished mode locally for previewing or testing.
 
 ## Playing and building
 
@@ -34,12 +36,12 @@ The source app (`index.html`) is the full dungeon builder: menu, Level Builder, 
 
 ## Windows desktop app and browser build
 
-The game ships two ways:
+The game ships two ways, both keeping the full game maker:
 
-- **Browser game (Game Jolt HTML5 build):** a staged, finished-game zip with `index.html` at the root, the runtime files and baked `export-data.js`. GitHub Actions (`.github/workflows/windows-exe.yml`) checks syntax, stages the finished build with `scripts/stage-finished.mjs`, packages it as `Dungeon-Forge-HTML5.zip` and publishes it to the `dist` branch and a GitHub release.
-- **Windows `.exe`:** a small Tauri (WebView2) wrapper in `desktop/`. The same workflow stages the finished game, builds a standalone `Dungeon-Forge-Windows.exe` and publishes it alongside the browser zip on the `dist` branch and the GitHub release.
+- **Browser game (Game Jolt HTML5 build):** a zip of `index.html`, `game.json`, `game-files.json`, `src/`, `styles/`, `vendor/` and `assets/` with `index.html` at the root. GitHub Actions (`.github/workflows/windows-exe.yml`) checks syntax, packages it as `Dungeon-Forge-HTML5.zip` and publishes it to the `dist` branch and a GitHub release.
+- **Windows `.exe`:** a small Tauri (WebView2) wrapper in `desktop/` holding the same full app. The workflow builds a standalone `Dungeon-Forge-Windows.exe` and publishes it alongside the browser zip on the `dist` branch and the GitHub release.
 
-To build the Windows exe locally, run `node scripts/stage-finished.mjs desktop/app` from the repository root, then run `npx tauri icon ../assets/icon.png`, `npm install` and `npm run build` from `desktop/`; the exe lands in `desktop/src-tauri/target/release/`.
+To build the Windows exe locally, copy `index.html`, `game.json`, `game-files.json`, `src/`, `styles/`, `vendor/` and `assets/` into `desktop/app/`, run `npx tauri icon ../assets/icon.png` from `desktop/`, then `npm install` and `npm run build`; the exe lands in `desktop/src-tauri/target/release/`.
 
 ## Project layout
 
@@ -48,7 +50,7 @@ index.html              App shell (Phaser is a classic script from vendor/)
 game.json               Game metadata
 game-files.json         Runtime files copied into exports and releases
 styles/main.css         Page styling
-src/main.js             Phaser game configuration (play-only scenes in finished mode)
+src/main.js             Phaser game configuration (full maker app, or play-only scenes in a finished export)
 src/core/               Tiles, isometric projection, levels, minimaps, enemy and boss AI, pixel renderer, music and SFX engines, UI helpers and finished-mode helpers
 src/sprites/            Procedural pixel art: heroes, enemies, bosses, palettes and the sprite library
 src/scenes/             Menu, Start, Builder, Play, Hud, Result, Sprite Studio, Music, SFX and Export scenes
