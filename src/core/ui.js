@@ -34,7 +34,9 @@ export function displayStyle(fontSize = 64, color = UI.text, extra = {}) {
   };
 }
 
-/// Draws a rounded panel on an existing Graphics object (top-left x/y).
+/// Draws a tactile rounded panel on an existing Graphics object (top-left x/y):
+/// a soft drop shadow, the body, a top sheen and bottom shade line, then the
+/// border. Every HUD, builder and studio panel shares this finish.
 export function drawRoundPanel(g, x, y, w, h, opts = {}) {
   const {
     fill = UI.panel,
@@ -44,11 +46,28 @@ export function drawRoundPanel(g, x, y, w, h, opts = {}) {
     radius = 16,
     lineWidth = 1.5
   } = opts;
+  const r = Math.min(radius, w / 2, h / 2);
+  // Drop shadow lifts the panel off the board.
+  g.fillStyle(0x04030c, 0.32 * alpha);
+  g.fillRoundedRect(x, y + 3, w, h, r);
+  // Body.
   g.fillStyle(fill, alpha);
-  g.fillRoundedRect(x, y, w, h, radius);
+  g.fillRoundedRect(x, y, w, h, r);
+  // Top sheen and bottom shade give the face a soft bevel.
+  if (w > 12 && h > 12) {
+    const sheenH = Math.min(12, h * 0.24);
+    const sheenR = Math.min(Math.max(2, r - 3), sheenH / 2, (w - 6) / 2);
+    g.fillStyle(0xffffff, 0.055);
+    g.fillRoundedRect(x + 3, y + 2, w - 6, sheenH, sheenR);
+    g.lineStyle(1, 0x000000, 0.24);
+    g.beginPath();
+    g.moveTo(x + r, y + h - 1.4);
+    g.lineTo(x + w - r, y + h - 1.4);
+    g.strokePath();
+  }
   if (borderAlpha > 0) {
     g.lineStyle(lineWidth, border, borderAlpha);
-    g.strokeRoundedRect(x, y, w, h, radius);
+    g.strokeRoundedRect(x, y, w, h, r);
   }
 }
 
@@ -124,13 +143,15 @@ export function makeButton(scene, opts = {}) {
   } = opts;
 
   let style = VARIANTS[variant] || VARIANTS.secondary;
+  const cornerRadius = Math.min(radius, w / 2, h / 2);
 
   const container = scene.add.container(x, y);
   container.setSize(w, h);
   container.setDepth(depth);
 
-  const bg = scene.add.rectangle(0, 0, w, h, style.fill, 1);
-  bg.setStrokeStyle(1.6, style.border, 0.95);
+  // The button face is drawn with Graphics so it gets real rounded corners,
+  // a drop shadow, a soft top sheen and a crisp border.
+  const bg = scene.add.graphics();
   container.add(bg);
 
   const text = label
@@ -153,19 +174,20 @@ export function makeButton(scene, opts = {}) {
   let bgHover = false;
   let enabled = true;
   let currentVariant = variant;
+  let pressOffset = 0;
 
   const layoutContent = () => {
     if (iconImage && text) {
       const gap = 8;
       const total = iconSize + gap + text.width;
-      iconImage.setPosition(-total / 2 + iconSize / 2, 0);
+      iconImage.setPosition(-total / 2 + iconSize / 2, pressOffset);
       text.setOrigin(0, 0.5);
-      text.setPosition(-total / 2 + iconSize + gap, 0);
+      text.setPosition(-total / 2 + iconSize + gap, pressOffset);
     } else if (iconImage) {
-      iconImage.setPosition(0, 0);
+      iconImage.setPosition(0, pressOffset);
     } else if (text) {
       text.setOrigin(0.5, 0.5);
-      text.setPosition(0, 0);
+      text.setPosition(0, pressOffset);
     }
   };
 
@@ -173,8 +195,30 @@ export function makeButton(scene, opts = {}) {
     const s = VARIANTS[currentVariant] || VARIANTS.secondary;
     const fill = !enabled ? 0x1a1730 : pressed ? s.fillDown : bgHover ? s.fillHover : s.fill;
     const border = !enabled ? 0x322d4c : s.border;
-    bg.setFillStyle(fill, enabled ? 1 : 0.55);
-    bg.setStrokeStyle(1.6, border, enabled ? 0.95 : 0.5);
+    const sink = pressed ? 2 : 0;
+
+    bg.clear();
+    // Drop shadow.
+    bg.fillStyle(0x04030c, enabled ? 0.38 : 0.18);
+    bg.fillRoundedRect(-w / 2, -h / 2 + 3 - sink, w, h, cornerRadius);
+    // Body.
+    bg.fillStyle(fill, enabled ? 1 : 0.55);
+    bg.fillRoundedRect(-w / 2, -h / 2 + sink, w, h, cornerRadius);
+    // Top sheen and bottom shade.
+    if (!pressed) {
+      const sheenH = Math.min(10, h * 0.26);
+      const sheenR = Math.min(Math.max(2, cornerRadius - 3), sheenH / 2, (w - 6) / 2);
+      bg.fillStyle(0xffffff, enabled ? 0.1 : 0.04);
+      bg.fillRoundedRect(-w / 2 + 3, -h / 2 + 2, w - 6, sheenH, sheenR);
+      bg.lineStyle(1, 0x000000, 0.22);
+      bg.beginPath();
+      bg.moveTo(-w / 2 + cornerRadius, h / 2 - 2);
+      bg.lineTo(w / 2 - cornerRadius, h / 2 - 2);
+      bg.strokePath();
+    }
+    bg.lineStyle(1.6, border, enabled ? 0.95 : 0.5);
+    bg.strokeRoundedRect(-w / 2, -h / 2 + sink, w, h, cornerRadius);
+
     if (text) text.setColor(enabled ? s.text : '#6f6a88');
     if (iconImage) iconImage.setTint(enabled ? s.iconTint : 0x6f6a88);
     container.setAlpha(enabled ? 1 : 0.8);
@@ -195,18 +239,24 @@ export function makeButton(scene, opts = {}) {
   container.on('pointerout', () => {
     bgHover = false;
     pressed = false;
+    pressOffset = 0;
+    layoutContent();
     paint();
   });
   container.on('pointerdown', (pointer, localX, localY, event) => {
     if (!enabled) return;
     if (event && event.stopPropagation) event.stopPropagation();
     pressed = true;
+    pressOffset = 1.5;
+    layoutContent();
     paint();
     haptic('tick');
     if (onClick) onClick(pointer, event);
   });
   container.on('pointerup', () => {
     pressed = false;
+    pressOffset = 0;
+    layoutContent();
     paint();
   });
 

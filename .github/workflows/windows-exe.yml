@@ -30,6 +30,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path desktop/app | Out-Null
           Copy-Item index.html desktop/app/index.html -Force
           Copy-Item game.json desktop/app/game.json -Force
+          Copy-Item game-files.json desktop/app/game-files.json -Force
           Copy-Item src desktop/app/src -Recurse -Force
           Copy-Item styles desktop/app/styles -Recurse -Force
           Copy-Item vendor desktop/app/vendor -Recurse -Force
@@ -63,7 +64,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path out)) { New-Item -ItemType Directory -Path out | Out-Null }
-          Compress-Archive -Path index.html,game.json,src,styles,vendor,assets -DestinationPath out/Dungeon-Forge-HTML5.zip -Force
+          Compress-Archive -Path index.html,game.json,game-files.json,src,styles,vendor,assets -DestinationPath out/Dungeon-Forge-HTML5.zip -Force
           Write-Host "Size: $((Get-Item out/Dungeon-Forge-HTML5.zip).Length) bytes"
 
       - name: Upload the exe artifact

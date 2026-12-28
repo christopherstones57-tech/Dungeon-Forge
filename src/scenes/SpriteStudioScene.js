@@ -396,9 +396,13 @@ export class SpriteStudioScene extends Phaser.Scene {
     } = opts;
 
     const container = this.add.container(x, y).setDepth(400000);
+    const shadow = this.add.rectangle(0, 3, w, h, 0x04030c, 0.32);
+    container.add(shadow);
     const bg = this.add.rectangle(0, 0, w, h, 0x1a1530, 0.92);
     bg.setStrokeStyle(1.2, 0x3a3260, 0.9);
     container.add(bg);
+    const sheen = this.add.rectangle(0, -h / 2 + 2, Math.max(2, w - 6), 1, 0xffffff, 0.09);
+    container.add(sheen);
 
     let iconImage = null;
     let text = null;
@@ -446,9 +450,19 @@ export class SpriteStudioScene extends Phaser.Scene {
       const border = !state.enabled ? 0x2a2540 : state.active ? UI.gold : 0x3a3260;
       bg.setFillStyle(fill, state.enabled ? 0.95 : 0.6);
       bg.setStrokeStyle(state.active ? 1.8 : 1.2, border, state.enabled ? 0.95 : 0.5);
+      const sink = pressed && state.enabled ? 1 : 0;
+      bg.setY(sink);
+      shadow.setAlpha(pressed && state.enabled ? 0.14 : 0.32);
+      sheen.setY(sink - h / 2 + 2);
       const tint = !state.enabled ? 0x69638a : state.active ? 0xffe08a : 0xd7d1e8;
-      if (iconImage) iconImage.setTint(tint);
-      if (text) text.setColor(state.enabled ? (state.active ? '#ffe08a' : '#cfc8e2') : '#69638a');
+      if (iconImage) {
+        iconImage.setTint(tint);
+        iconImage.setY((iconImage.baseY ?? (iconImage.baseY = iconImage.y)) + sink);
+      }
+      if (text) {
+        text.setColor(state.enabled ? (state.active ? '#ffe08a' : '#cfc8e2') : '#69638a');
+        text.setY((text.baseY ?? (text.baseY = text.y)) + sink);
+      }
     };
 
     container.on('pointerover', () => {

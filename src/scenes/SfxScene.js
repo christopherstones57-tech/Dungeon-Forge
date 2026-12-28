@@ -269,9 +269,13 @@ export class SfxScene extends Phaser.Scene {
       onClick = null
     } = opts;
     const container = this.add.container(x, y).setDepth(depth);
+    const shadow = this.add.rectangle(0, 3, w, h, 0x04030c, 0.34);
+    container.add(shadow);
     const bg = this.add.rectangle(0, 0, w, h, 0x1a1530, 0.94);
     bg.setStrokeStyle(1.2, 0x3a3260, 0.9);
     container.add(bg);
+    const sheen = this.add.rectangle(0, -h / 2 + 2, Math.max(2, w - 6), 1, 0xffffff, 0.1);
+    container.add(sheen);
     const text = this.add.text(0, 0, label, bodyStyle(fontSize, '#cfc8e2')).setOrigin(0.5);
     container.add(text);
     container.setSize(w, h);
@@ -290,7 +294,11 @@ export class SfxScene extends Phaser.Scene {
         state.active ? state.color : 0x3a3260,
         state.active ? 1 : 0.9
       );
+      shadow.setAlpha(state.pressed ? 0.16 : 0.34);
+      bg.setY(state.pressed ? 1 : 0);
+      sheen.setY((state.pressed ? 1 : 0) - h / 2 + 2);
       text.setColor(state.active ? `#${state.color.toString(16).padStart(6, '0')}` : '#cfc8e2');
+      text.setY(state.pressed ? 1 : 0);
     };
     container.on('pointerover', () => {
       state.hover = true;

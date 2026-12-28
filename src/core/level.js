@@ -505,40 +505,49 @@ export function removePropAt(level, x, y) {
   return list.splice(index, 1)[0];
 }
 
+/// The plain JSON form of a level, ready to autosave or bake into an export.
+export function levelSaveData(level) {
+  const floors = (level.floors || []).slice(0, MAX_FLOORS);
+  if (!floors.length) floors.push(blankFloor());
+  return {
+    version: 2,
+    width: GRID,
+    height: GRID,
+    floorCount: floors.length,
+    start: { x: level.start.x, y: level.start.y },
+    heroSprite: level.heroSprite || null,
+    enemySprite: level.enemySprite || null,
+    musicId: typeof level.musicId === 'string' ? level.musicId : null,
+    floors: floors.map((floor) => ({
+      tiles: Array.from(floor.tiles),
+      props: (floor.props || []).map((p) => [p.x, p.y, p.spriteId]),
+      enemies: (floor.enemies || []).map((e) =>
+        e.guardian ? [e.type, e.x, e.y, 1] : [e.type, e.x, e.y]
+      ),
+      lifts: (floor.lifts || []).map((l) => [l.x, l.y, l.toFloor ?? null, l.toX ?? 0, l.toY ?? 0])
+    }))
+  };
+}
+
 export function saveLevel(level) {
   try {
-    const floors = (level.floors || []).slice(0, MAX_FLOORS);
-    if (!floors.length) floors.push(blankFloor());
-    const data = {
-      version: 2,
-      width: GRID,
-      height: GRID,
-      floorCount: floors.length,
-      start: { x: level.start.x, y: level.start.y },
-      heroSprite: level.heroSprite || null,
-      enemySprite: level.enemySprite || null,
-      musicId: typeof level.musicId === 'string' ? level.musicId : null,
-      floors: floors.map((floor) => ({
-        tiles: Array.from(floor.tiles),
-        props: (floor.props || []).map((p) => [p.x, p.y, p.spriteId]),
-        enemies: (floor.enemies || []).map((e) =>
-          e.guardian ? [e.type, e.x, e.y, 1] : [e.type, e.x, e.y]
-        ),
-        lifts: (floor.lifts || []).map((l) => [l.x, l.y, l.toFloor ?? null, l.toX ?? 0, l.toY ?? 0])
-      }))
-    };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(levelSaveData(level)));
     return true;
   } catch (err) {
     return false;
   }
 }
 
+/// Everything stored about the level, for the export panel to bake into a build.
+export function exportLevelData() {
+  return levelSaveData(loadLevel());
+}
+
 function validTileArray(arr) {
   if (!Array.isArray(arr) || arr.length !== GRID * GRID) return false;
   for (let i = 0; i < arr.length; i++) {
     const v = arr[i];
-    if (!Number.isInteger(v) || v < 0 || v > TILE.LIFT) return false;
+    if (!Number.isInteger(v) || v < 0 || v > TILE.LAVA) return false;
   }
   return true;
 }
@@ -551,7 +560,7 @@ function validLegacyTileArray(arr) {
   if (!Array.isArray(arr) || arr.length !== LEGACY_GRID * LEGACY_GRID) return false;
   for (let i = 0; i < arr.length; i++) {
     const v = arr[i];
-    if (!Number.isInteger(v) || v < 0 || v > TILE.LIFT) return false;
+    if (!Number.isInteger(v) || v < 0 || v > TILE.LAVA) return false;
   }
   return true;
 }

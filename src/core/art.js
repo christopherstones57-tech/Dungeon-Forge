@@ -950,6 +950,150 @@ function drawSpikes(ctx) {
   }
 }
 
+// --- Animated water and lava tiles (64×32, four frames) ---------------------
+
+function drawWaterFrame(ctx, frame) {
+  const cx = 32, cy = 16;
+  diamondPath(ctx, cx, cy);
+  const g = ctx.createLinearGradient(6, 2, 58, 30);
+  g.addColorStop(0, '#3f95d8');
+  g.addColorStop(0.5, '#1c5c9c');
+  g.addColorStop(1, '#0c3266');
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  ctx.save();
+  diamondPath(ctx, cx, cy);
+  ctx.clip();
+
+  // Deep water shadow toward the middle of the pool.
+  const deep = ctx.createRadialGradient(cx, cy, 3, cx, cy, 26);
+  deep.addColorStop(0, 'rgba(6,26,58,0.5)');
+  deep.addColorStop(1, 'rgba(6,26,58,0)');
+  ctx.fillStyle = deep;
+  ctx.fillRect(0, 0, 64, 32);
+
+  // Rolling ripple bands shifted by the frame.
+  const phase = (frame / 4) * TAU;
+  for (let i = 0; i < 3; i++) {
+    const yBase = 11 + i * 6.4;
+    ctx.strokeStyle = i === 1 ? 'rgba(170,230,255,0.62)' : 'rgba(126,200,240,0.4)';
+    ctx.lineWidth = i === 1 ? 1.4 : 1.1;
+    ctx.beginPath();
+    for (let x = 4; x <= 60; x += 2) {
+      const y = yBase + Math.sin(x * 0.2 + phase + i * 1.6) * 1.7;
+      if (x === 4) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // Shimmering glints that rotate through the pool each frame.
+  const glints = [[22, 12], [40, 16], [30, 21], [47, 11], [17, 19], [36, 23]];
+  for (let i = 0; i < 3; i++) {
+    const [x, y] = glints[(i + frame) % glints.length];
+    const a = 0.45 + 0.35 * Math.sin(phase + i * 2.1);
+    ctx.fillStyle = `rgba(224,248,255,${a.toFixed(3)})`;
+    ctx.fillRect(x, y, 3, 1);
+  }
+  ctx.restore();
+
+  // Inner rim light and crisp border.
+  diamondPath(ctx, cx, cy, 27.5, 13.6);
+  ctx.strokeStyle = 'rgba(140,214,250,0.4)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  diamondPath(ctx, cx, cy);
+  ctx.strokeStyle = '#081a34';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+}
+
+function drawLavaFrame(ctx, frame) {
+  const cx = 32, cy = 16;
+  diamondPath(ctx, cx, cy);
+  const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 27);
+  g.addColorStop(0, '#ffcf5e');
+  g.addColorStop(0.45, '#ff8a2a');
+  g.addColorStop(0.85, '#c93c16');
+  g.addColorStop(1, '#7c1f10');
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  ctx.save();
+  diamondPath(ctx, cx, cy);
+  ctx.clip();
+
+  const phase = (frame / 4) * TAU;
+
+  // Dark cooling crust plates that drift slightly between frames.
+  const crusts = [
+    [18, 13, 7, 2.6],
+    [43, 18, 8, 2.8],
+    [31, 23, 6, 2.2],
+    [46, 11, 5, 2],
+    [22, 21, 5, 2]
+  ];
+  for (let i = 0; i < crusts.length; i++) {
+    const [x, y, rx, ry] = crusts[i];
+    const wob = Math.sin(phase + i * 1.3) * 0.8;
+    ctx.fillStyle = 'rgba(74,20,12,0.78)';
+    ctx.beginPath();
+    ctx.ellipse(x + wob, y, rx, ry, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(122,38,18,0.85)';
+    ctx.beginPath();
+    ctx.ellipse(x + wob - 1, y - 0.6, rx * 0.6, ry * 0.5, 0, 0, TAU);
+    ctx.fill();
+  }
+
+  // Molten veins pulsing with the frame.
+  ctx.strokeStyle = `rgba(255,236,150,${(0.55 + 0.35 * Math.sin(phase)).toFixed(3)})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(10, 18);
+  ctx.quadraticCurveTo(20, 13 + Math.sin(phase) * 1.5, 30, 17);
+  ctx.quadraticCurveTo(40, 21 - Math.sin(phase) * 1.5, 55, 14);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,178,70,0.5)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(14, 11);
+  ctx.quadraticCurveTo(28, 22, 44, 20);
+  ctx.stroke();
+
+  // Bubbles swell and pop across the four frames.
+  const bubbles = [
+    { x: 24, y: 17, phase: 0 },
+    { x: 42, y: 15, phase: 2 },
+    { x: 34, y: 10, phase: 3 }
+  ];
+  for (const b of bubbles) {
+    const k = ((frame + b.phase) % 4) / 4;
+    if (k <= 0.01) continue;
+    const r = 1 + k * 2.6;
+    ctx.fillStyle = `rgba(255,226,120,${(0.85 * (1 - k * 0.5)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,252,214,${(0.9 * (1 - k)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(b.x - r * 0.25, b.y - r * 0.25, r * 0.4, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Glowing rim and dark basalt outline.
+  diamondPath(ctx, cx, cy, 27.5, 13.6);
+  ctx.strokeStyle = 'rgba(255,196,90,0.55)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  diamondPath(ctx, cx, cy);
+  ctx.strokeStyle = '#2a0d08';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+}
+
 function drawExitFrame(ctx, frame) {
   const cx = 32, cy = 34;
   diamondPath(ctx, cx, cy);
@@ -1187,8 +1331,45 @@ export function buildArt(scene) {
   for (let f = 0; f < 4; f++) {
     addTex(scene, `tile-lift-${f}`, 64, 32, (ctx) => drawLiftFrame(ctx, f));
   }
+  for (let f = 0; f < 4; f++) {
+    addTex(scene, `tile-water-${f}`, 64, 32, (ctx) => drawWaterFrame(ctx, f));
+    addTex(scene, `tile-lava-${f}`, 64, 32, (ctx) => drawLavaFrame(ctx, f));
+  }
 
   // Effects.
+  addTex(scene, 'fx-white', 8, 8, (ctx, w, h) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+  });
+
+  addTex(scene, 'fx-ember', 8, 8, (ctx) => {
+    const g = ctx.createRadialGradient(4, 4, 0.5, 4, 4, 4);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.85)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 8, 8);
+  });
+
+  addTex(scene, 'fx-dust', 6, 6, (ctx) => {
+    const g = ctx.createRadialGradient(3, 3, 0.4, 3, 3, 3);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 6, 6);
+  });
+
+  addTex(scene, 'fx-vignette', 256, 256, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.26, w / 2, h / 2, w * 0.72);
+    g.addColorStop(0, 'rgba(4,3,14,0)');
+    g.addColorStop(0.5, 'rgba(4,3,14,0.1)');
+    g.addColorStop(0.72, 'rgba(4,3,14,0.34)');
+    g.addColorStop(0.88, 'rgba(4,3,14,0.56)');
+    g.addColorStop(1, 'rgba(4,3,14,0.74)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+
   addTex(scene, 'fx-glow', 256, 256, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
     g.addColorStop(0, 'rgba(255,255,255,1)');
@@ -1202,9 +1383,10 @@ export function buildArt(scene) {
     ctx.save();
     ctx.translate(32, 16);
     ctx.scale(1, 0.5);
-    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 28);
-    g.addColorStop(0, 'rgba(0,0,0,0.7)');
-    g.addColorStop(0.65, 'rgba(0,0,0,0.35)');
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+    g.addColorStop(0, 'rgba(0,0,0,0.88)');
+    g.addColorStop(0.55, 'rgba(0,0,0,0.62)');
+    g.addColorStop(0.82, 'rgba(0,0,0,0.22)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();

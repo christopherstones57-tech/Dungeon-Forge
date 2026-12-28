@@ -10,6 +10,7 @@ import { ResultScene } from './scenes/ResultScene.js';
 import { SpriteStudioScene } from './scenes/SpriteStudioScene.js';
 import { MusicScene } from './scenes/MusicScene.js';
 import { SfxScene } from './scenes/SfxScene.js';
+import { ExportScene } from './scenes/ExportScene.js';
 
 // On window so the running game can be inspected from outside the module graph.
 window.game = new Phaser.Game({
@@ -44,5 +45,5 @@ window.game = new Phaser.Game({
     activePointers: 3
   },
 
-  scene: [BootScene, MenuScene, BuilderScene, PlayScene, HudScene, ResultScene, SpriteStudioScene, MusicScene, SfxScene]
+  scene: [BootScene, MenuScene, BuilderScene, PlayScene, HudScene, ResultScene, SpriteStudioScene, MusicScene, SfxScene, ExportScene]
 });

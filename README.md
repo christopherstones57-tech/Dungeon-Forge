@@ -1,6 +1,6 @@
 # Dungeon Forge
 
-Version 0.1.0
+Version 0.2.0
 
 A self-contained isometric dungeon builder and action game. Paint up to 128×128-tile floors and stack four of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, and play the dungeon right away — on a phone, in the browser or in the Windows desktop app.
 
@@ -15,10 +15,11 @@ Everything runs client-side with no build step and no server. Levels, custom spr
 5. **Sprites** — a 24×24 pixel sprite studio with four animation frames, onion skin, palette tools and custom sprite libraries used by the editor and play mode.
 6. **Music** — a 16-step (four-page) chiptune tracker with pulse lead, triangle bass, harmony and noise drums. Save songs and pick a menu theme and a theme for each level.
 7. **SFX** — a sound-effect synth with waveform, pitch sweep, vibrato, noise mix, envelope and event assignments.
+8. **Export** — builds a Windows standalone app ZIP in the browser with your level, sprites, music, effects and hero baked in, plus an Electron launcher and `.bat` scripts that package a single portable `Dungeon Forge.exe`.
 
 ### Dungeons, enemies and bosses
 
-- Tiles: stone floors, walls, cave floors, doorways, spikes, braziers, crates, animated lift shafts and the exit portal.
+- Tiles: stone and cave floors, water pools, molten lava, walls, doorways, spikes, braziers, crates, animated lift shafts and the exit portal. Play mode adds a dynamic torchlit lighting layer, drifting embers and dust, hit flashes, floating damage numbers and smooth floor transitions.
 - Enemies (24×24, four-frame): slime, skeleton, bat, goblin archer, ghost, giant spider, orc brute, necromancer, mimic and fire imp — each with its own attack and behaviour.
 - Bosses (48×48, two phases): the Bone Colossus, the Lich Sovereign and the Cinder Dragon. Defeating a level's guardian opens the exit.
 
@@ -26,10 +27,10 @@ Everything runs client-side with no build step and no server. Levels, custom spr
 
 The game ships two ways:
 
-- **Browser game (Game Jolt HTML5 build):** a zip of `index.html`, `game.json`, `src/`, `styles/`, `vendor/` and `assets/` with `index.html` at the root. GitHub Actions (`.github/workflows/windows-exe.yml`) packages it as `Dungeon-Forge-HTML5.zip` and publishes it to the `dist` branch, where the Game Jolt HTML5 upload picks it up.
+- **Browser game (Game Jolt HTML5 build):** a zip of `index.html`, `game.json`, `game-files.json`, `src/`, `styles/`, `vendor/` and `assets/` with `index.html` at the root. GitHub Actions (`.github/workflows/windows-exe.yml`) packages it as `Dungeon-Forge-HTML5.zip` and publishes it to the `dist` branch, where the Game Jolt HTML5 upload picks it up.
 - **Windows `.exe`:** a small Tauri (WebView2) wrapper in `desktop/`. The same workflow builds a standalone `Dungeon-Forge-Windows.exe` and publishes it to the `dist` branch alongside the browser zip, where the Game Jolt desktop upload picks it up.
 
-To build the Windows exe locally, copy `index.html`, `game.json`, `src/`, `styles/`, `vendor/` and `assets/` into `desktop/app/`, run `npx tauri icon ../assets/icon.png` from `desktop/`, then `npm install` and `npm run build`; the exe lands in `desktop/src-tauri/target/release/`.
+To build the Windows exe locally, copy `index.html`, `game.json`, `game-files.json`, `src/`, `styles/`, `vendor/` and `assets/` into `desktop/app/`, run `npx tauri icon ../assets/icon.png` from `desktop/`, then `npm install` and `npm run build`; the exe lands in `desktop/src-tauri/target/release/`.
 
 ## Project layout
 

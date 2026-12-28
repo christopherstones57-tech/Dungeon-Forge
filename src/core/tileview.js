@@ -120,14 +120,14 @@ export class TileView {
     if (tileId !== TILE.VOID) this.createEntry(gx, gy, tileId);
   }
 
-  /// Advances the animated exit and lift tiles to another frame.
+  /// Advances every animated tile (portals, lifts, water and lava) to the
+  /// next shared frame.
   setFrame(frame) {
     if (frame === this.frame) return;
     this.frame = frame;
     for (const entry of this.entries.values()) {
-      if (entry.tileId === TILE.EXIT || entry.tileId === TILE.LIFT) {
-        entry.img.setTexture(tileTexture(entry.tileId, entry.gx, entry.gy, frame));
-      }
+      if (!TILE_DEFS[entry.tileId]?.animated) continue;
+      entry.img.setTexture(tileTexture(entry.tileId, entry.gx, entry.gy, frame));
     }
   }
 

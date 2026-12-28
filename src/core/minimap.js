@@ -15,7 +15,9 @@ const COLORS = {
   [TILE.BRAZIER]: '#d98a2b',
   [TILE.CRATE]: '#8d5a34',
   [TILE.EXIT]: '#35e08f',
-  [TILE.LIFT]: '#49d6ff'
+  [TILE.LIFT]: '#49d6ff',
+  [TILE.WATER]: '#2f8ed6',
+  [TILE.LAVA]: '#ff6a2a'
 };
 
 export function ensureMinimapTexture(scene, key) {

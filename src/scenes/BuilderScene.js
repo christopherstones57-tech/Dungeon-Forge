@@ -547,7 +547,7 @@ export class BuilderScene extends Phaser.Scene {
       );
     }
 
-    const playW = 104;
+    const playW = small ? 88 : 104;
     this.playButton = this.track(
       makeButton(this, {
         x: w - 12 - playW / 2,
@@ -556,9 +556,9 @@ export class BuilderScene extends Phaser.Scene {
         h: 40,
         label: 'Play',
         icon: 'play',
-        iconSize: 20,
+        iconSize: small ? 17 : 20,
         variant: 'primary',
-        fontSize: 17,
+        fontSize: small ? 15 : 17,
         onClick: () => this.startPlay()
       })
     );
@@ -578,10 +578,11 @@ export class BuilderScene extends Phaser.Scene {
     );
 
     // --- Palette ---
-    // Wide windows and short landscape screens use one long row of ten so the
-    // palette never climbs over the minimap and undo/zoom controls.
+    // Wide windows and short landscape screens use one long row so the palette
+    // never climbs over the minimap and undo/zoom controls. Narrow portrait
+    // phones switch to six columns, keeping the block tray short.
     const wide = w >= 620 || (w >= h * 1.4 && w >= 480);
-    const cols = wide ? 10 : 5;
+    const cols = wide ? 10 : w >= 336 ? 6 : 5;
     const tools = this.tools;
     const rows = Math.max(1, Math.ceil(tools.length / cols));
     const sideMargin = wide ? 12 : 10;
@@ -2095,6 +2096,7 @@ export class BuilderScene extends Phaser.Scene {
     }
 
     this.tileView.refresh(cam);
+    this.tileView.setFrame(Math.floor(this.markerTime / 220) % 4);
     this.refreshMinimapOverlay();
     this.drawLiftHighlights(time);
   }

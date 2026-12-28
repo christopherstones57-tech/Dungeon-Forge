@@ -38,6 +38,7 @@ import {
 } from '../sprites/library.js';
 import { haptic } from '../haptics.js';
 import { playTheme, tickMusic } from '../core/music.js';
+import { LightingLayer, FX_TOP } from '../core/lighting.js';
 
 const INVULN_MS = 1000;
 const ROOT_MS = 1300;
@@ -55,6 +56,14 @@ const PROJECTILES = {
   web: { texture: 'fx-web-shot', tint: 0xffffff, rotate: false, speed: 212, ttl: 2000, radius: 15, effect: 'root' },
   bone: { texture: 'fx-bone-bolt', tint: 0xffffff, rotate: true, speed: 172, ttl: 3200, radius: 13, effect: 'damage', amount: 1 },
   dragonfire: { texture: 'fx-fireball', tint: 0xffffff, rotate: false, speed: 205, ttl: 2800, radius: 15, effect: 'damage', amount: 1 }
+};
+// Colour of the light pool each enemy shot casts on the darkness layer.
+const PROJECTILE_GLOW = {
+  arrow: 0xffd08a,
+  bolt: 0xb98cff,
+  web: 0xdfe8ff,
+  bone: 0xcfc8ff,
+  dragonfire: 0xff8a3a
 };
 // Hero shots: the wizard's fireball and the elf's piercing arrows.
 const HERO_SHOTS = {
@@ -111,6 +120,7 @@ export class PlayScene extends Phaser.Scene {
     this.bossIntroSeq = 0;
     this.shockwaves = [];
     this.exitSealedNoticeAt = 0;
+    this.heroVel = { x: 0, y: 0 };
   }
 
   create() {
@@ -180,9 +190,17 @@ export class PlayScene extends Phaser.Scene {
     // HUD lives in a parallel scene so camera zoom never touches it.
     this.scene.launch('Hud', { playKey: 'Play' });
 
+    // Dynamic torchlit lighting and ambient particles sit above the world.
+    this.heroVel = { x: 0, y: 0 };
+    this.lighting = new LightingLayer(this);
+
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
+      if (this.lighting) {
+        this.lighting.destroy();
+        this.lighting = null;
+      }
       if (this.scene.isActive('Hud')) this.scene.stop('Hud');
     });
 
@@ -301,6 +319,8 @@ export class PlayScene extends Phaser.Scene {
     }
     this.heroBody.setPosition(lp.x, lp.y);
     this.heroBody.setVelocity(0, 0);
+    this.heroVel.x = 0;
+    this.heroVel.y = 0;
     this.rootUntil = 0;
     this.rootOverlay.setVisible(false);
     this.applyFloorState(floorIndex);
@@ -308,6 +328,15 @@ export class PlayScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.centerOn(this.heroSprite.x, this.heroSprite.y);
     this.tileView.refresh(cam, true);
+    if (this.lighting) {
+      this.lighting.resetTiles();
+      this.lighting.flash(cellX, cellY, 0x9de8ff, 220, 460, 0.45);
+    }
+    // A short zoom settle gives the floor change a smooth landing.
+    if (this.zoom) {
+      cam.setZoom(this.zoom * 1.06);
+      this.tweens.add({ targets: cam, zoom: this.zoom, duration: 320, ease: 'Sine.easeOut' });
+    }
   }
 
   /// Drops every projectile, shot, burn, ooze and boss hazard left over from
@@ -316,10 +345,12 @@ export class PlayScene extends Phaser.Scene {
     for (const p of this.projectiles) {
       if (p.img) p.img.destroy();
       if (p.shadow) p.shadow.destroy();
+      if (p.glow) p.glow.destroy();
     }
     this.projectiles = [];
     for (const s of this.heroShots) {
       if (s.img) s.img.destroy();
+      if (s.glow) s.glow.destroy();
     }
     this.heroShots = [];
     for (const b of this.burnTiles) {
@@ -557,7 +588,7 @@ export class PlayScene extends Phaser.Scene {
     const lift = e.def.flying ? (e.def.boss ? -20 : -9) : e.def.boss ? -4 : 0;
     e.sprite.setPosition(pos.x, pos.y + 1 + lift).setDepth(depth);
     e.shadow.setPosition(pos.x, pos.y - 2).setDepth(actorDepth(lx, ly) - 0.01);
-    if (e.aura) e.aura.setPosition(pos.x, pos.y - 30 + lift).setDepth(depth - 0.05);
+    if (e.aura) e.aura.setPosition(pos.x, pos.y - 30 + lift).setDepth(FX_TOP - 3);
   }
 
   /// Cycles each enemy through its four frames: mimics stay a closed chest
@@ -706,7 +737,7 @@ export class PlayScene extends Phaser.Scene {
     const slash = this.add
       .image(pos.x + Math.cos(angle) * 30, pos.y - 22 + Math.sin(angle) * 16, 'fx-slash')
       .setTint(SLASH_TINTS[this.heroId] || 0xffe9a8)
-      .setDepth(actorDepth(lx, ly) + 0.5)
+      .setDepth(FX_TOP - 1)
       .setRotation(angle)
       .setAlpha(0.95)
       .setScale(1.05);
@@ -758,6 +789,7 @@ export class PlayScene extends Phaser.Scene {
     if (power.id === 'fireball') {
       // Wizard: a fireball that bursts on impact.
       this.spawnHeroShot('fireball', this.heroBody.x, this.heroBody.y, dir.x * 235, dir.y * 235);
+      this.lighting?.flash(this.heroBody.x, this.heroBody.y, 0xff9a3a, 150, 280, 0.55);
       playSfx('wizard-cast');
       haptic('tick');
     } else if (power.id === 'volley') {
@@ -767,6 +799,7 @@ export class PlayScene extends Phaser.Scene {
         const a = base + off;
         this.spawnHeroShot('arrow', this.heroBody.x, this.heroBody.y, Math.cos(a) * 430, Math.sin(a) * 430);
       }
+      this.lighting?.flash(this.heroBody.x, this.heroBody.y, 0xa8ffb0, 130, 240, 0.42);
       playSfx('elf-volley');
       haptic('tick');
     } else if (power.id === 'dash') {
@@ -776,6 +809,7 @@ export class PlayScene extends Phaser.Scene {
       this.dashDamaged = new Set();
       this.nextTrailAt = now;
       this.invulnUntil = Math.max(this.invulnUntil, now + 560);
+      this.lighting?.flash(this.heroBody.x, this.heroBody.y, 0x8a6bff, 170, 300, 0.55);
       playSfx('assassin-dash');
       haptic('tick');
     }
@@ -811,6 +845,7 @@ export class PlayScene extends Phaser.Scene {
     this.riding = ride;
     this.heroBody.setVelocity(0, 0);
     this.invulnUntil = Math.max(this.invulnUntil, this.time.now + 950);
+    this.lighting?.flash(this.heroBody.x, this.heroBody.y, 0x9de8ff, 200, 420, 0.45);
     playSfx('lift-ride');
     haptic('charge');
     this.tweens.add({
@@ -834,9 +869,16 @@ export class PlayScene extends Phaser.Scene {
 
   spawnHeroShot(kind, lx, ly, vx, vy) {
     const meta = HERO_SHOTS[kind];
-    const img = this.add.image(0, 0, meta.texture).setDepth(9050);
+    const img = this.add.image(0, 0, meta.texture).setDepth(FX_TOP);
     if (meta.tint) img.setTint(meta.tint);
-    const shot = { kind, lx, ly, vx, vy, until: this.time.now + meta.ttl, img, hit: new Set() };
+    const glow = this.add
+      .image(0, 0, 'fx-glow')
+      .setDisplaySize(kind === 'fireball' ? 84 : 44, kind === 'fireball' ? 70 : 34)
+      .setTint(kind === 'fireball' ? 0xff8a3a : 0xb8ffc0)
+      .setAlpha(kind === 'fireball' ? 0.6 : 0.35)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(FX_TOP - 1);
+    const shot = { kind, lx, ly, vx, vy, until: this.time.now + meta.ttl, img, glow, hit: new Set() };
     this.heroShots.push(shot);
     this.positionHeroShot(shot);
   }
@@ -844,7 +886,8 @@ export class PlayScene extends Phaser.Scene {
   positionHeroShot(s) {
     const meta = HERO_SHOTS[s.kind];
     const pos = actorScreen(s.lx, s.ly);
-    s.img.setPosition(pos.x, pos.y - 14).setDepth(actorDepth(s.lx, s.ly) + 0.45);
+    s.img.setPosition(pos.x, pos.y - 14).setDepth(FX_TOP);
+    if (s.glow) s.glow.setPosition(pos.x, pos.y - 14).setDepth(FX_TOP - 1);
     if (meta.rotate) s.img.setRotation(Math.atan2(s.vy, s.vx));
   }
 
@@ -893,6 +936,7 @@ export class PlayScene extends Phaser.Scene {
 
       if (done) {
         s.img.destroy();
+        if (s.glow) s.glow.destroy();
         this.heroShots.splice(i, 1);
         continue;
       }
@@ -910,7 +954,7 @@ export class PlayScene extends Phaser.Scene {
       .setTint(0xff8a3a)
       .setAlpha(0.9)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(actorDepth(lx, ly) + 0.6);
+      .setDepth(FX_TOP);
     this.tweens.add({
       targets: glow,
       alpha: 0,
@@ -923,7 +967,7 @@ export class PlayScene extends Phaser.Scene {
       .image(pos.x, pos.y - 12, 'fx-spark')
       .setTint(0xffd257)
       .setScale(1.6)
-      .setDepth(actorDepth(lx, ly) + 0.65);
+      .setDepth(FX_TOP + 0.1);
     this.tweens.add({
       targets: burst,
       alpha: 0,
@@ -932,6 +976,7 @@ export class PlayScene extends Phaser.Scene {
       duration: 280,
       onComplete: () => burst.destroy()
     });
+    this.lighting?.flash(lx, ly, 0xff8a3a, 260, 340, 0.7);
     this.cameras.main.shake(110, 0.006);
     playSfx('fireball-burst');
     haptic('impact');
@@ -949,7 +994,7 @@ export class PlayScene extends Phaser.Scene {
       .image(pos.x, pos.y - 12, 'fx-spark')
       .setTint(0xb8ffc0)
       .setScale(0.5)
-      .setDepth(actorDepth(lx, ly) + 0.5);
+      .setDepth(FX_TOP);
     this.tweens.add({
       targets: spark,
       alpha: 0,
@@ -1021,7 +1066,7 @@ export class PlayScene extends Phaser.Scene {
     const spark = this.add
       .image(pos.x, pos.y - (enemy.def.boss ? 44 : 22), 'fx-spark')
       .setTint(enemy.def.tint || 0x8dffc0)
-      .setDepth(actorDepth(enemy.go.x, enemy.go.y) + 0.5)
+      .setDepth(FX_TOP)
       .setScale(enemy.def.boss ? 1.4 : 1);
     this.tweens.add({
       targets: spark,
@@ -1032,6 +1077,15 @@ export class PlayScene extends Phaser.Scene {
       ease: 'Cubic.easeOut',
       onComplete: () => spark.destroy()
     });
+    // Hit flash plus a floating damage number so every blow reads at a glance.
+    this.lighting?.flash(enemy.go.x, enemy.go.y, enemy.def.tint || 0xffd27a, 130, 210, 0.55);
+    this.spawnDamageNumber(
+      enemy.go.x,
+      enemy.go.y,
+      amount,
+      enemy.def.boss ? '#ffd257' : '#ffffff',
+      enemy.def.boss ? 20 : 15
+    );
 
     this.cameras.main.shake(70, 0.004);
     haptic('impact');
@@ -1073,7 +1127,7 @@ export class PlayScene extends Phaser.Scene {
     const burst = this.add
       .image(pos.x, pos.y - 20, 'fx-spark')
       .setTint(tint)
-      .setDepth(actorDepth(enemy.go.x, enemy.go.y) + 0.6)
+      .setDepth(FX_TOP)
       .setScale(1.4);
     this.tweens.add({
       targets: burst,
@@ -1090,7 +1144,7 @@ export class PlayScene extends Phaser.Scene {
       .setTint(tint)
       .setAlpha(0.55)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(actorDepth(enemy.go.x, enemy.go.y) + 0.55);
+      .setDepth(FX_TOP - 0.1);
     this.tweens.add({
       targets: puff,
       alpha: 0,
@@ -1099,6 +1153,7 @@ export class PlayScene extends Phaser.Scene {
       ease: 'Cubic.easeOut',
       onComplete: () => puff.destroy()
     });
+    this.lighting?.flash(enemy.go.x, enemy.go.y, tint, 170, 300, 0.55);
     this.cameras.main.shake(90, 0.005);
     playSfx('enemy-defeat');
 
@@ -1153,6 +1208,9 @@ export class PlayScene extends Phaser.Scene {
     this.heroSprite.setTint(0xff6f6f);
     this.heroTinted = true;
 
+    this.lighting?.hurtFlash();
+    this.lighting?.flash(this.heroBody.x, this.heroBody.y, 0xff4a5a, 190, 300, 0.55);
+    this.spawnDamageNumber(this.heroBody.x, this.heroBody.y, amount, '#ff7b88', 16);
     this.cameras.main.shake(150, 0.006);
     this.cameras.main.flash(110, 190, 35, 45);
     haptic('impact');
@@ -1287,7 +1345,7 @@ export class PlayScene extends Phaser.Scene {
     const slash = this.add
       .image(pos.x + Math.cos(ang) * 22, pos.y - 20 + Math.sin(ang) * 12, 'fx-slash')
       .setTint(0xffc7c7)
-      .setDepth(actorDepth(enemy.go.x, enemy.go.y) + 0.5)
+      .setDepth(FX_TOP - 1)
       .setRotation(ang)
       .setAlpha(0.9)
       .setScale(0.85);
@@ -1325,7 +1383,7 @@ export class PlayScene extends Phaser.Scene {
     const burst = this.add
       .image(pos.x, pos.y - 22, 'fx-spark')
       .setTint(0xffe08a)
-      .setDepth(actorDepth(enemy.go.x, enemy.go.y) + 0.6)
+      .setDepth(FX_TOP)
       .setScale(0.9);
     this.tweens.add({
       targets: burst,
@@ -1348,7 +1406,7 @@ export class PlayScene extends Phaser.Scene {
       .setTint(enemy.def.tint || 0xffd257)
       .setAlpha(0.7)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(actorDepth(enemy.go.x, enemy.go.y) + 0.55);
+      .setDepth(FX_TOP - 1);
     this.tweens.add({
       targets: flash,
       alpha: 0,
@@ -1356,6 +1414,7 @@ export class PlayScene extends Phaser.Scene {
       duration: 280,
       onComplete: () => flash.destroy()
     });
+    this.lighting?.flash(enemy.go.x, enemy.go.y, enemy.def.tint || 0xffd257, 170, 280, 0.55);
     this.cameras.main.shake(70, 0.004);
   }
 
@@ -1393,7 +1452,7 @@ export class PlayScene extends Phaser.Scene {
             .setTint(0x9dff7a)
             .setAlpha(0.85)
             .setBlendMode(Phaser.BlendModes.ADD)
-            .setDepth(tileDepth(nx, ny) + 0.4);
+            .setDepth(FX_TOP - 1);
           this.tweens.add({
             targets: fx,
             alpha: 0,
@@ -1445,7 +1504,7 @@ export class PlayScene extends Phaser.Scene {
     const c = cellCenter(cx, cy);
     const sprite = this.add
       .image(c.x, c.y - 4, 'fx-burn')
-      .setDepth(floorDepth(cx, cy) + 0.3)
+      .setDepth(FX_TOP - 5)
       .setScale(1.1);
     this.burnTiles.push({ x: cx, y: cy, until, sprite });
   }
@@ -1511,7 +1570,14 @@ export class PlayScene extends Phaser.Scene {
     if (this.projectiles.length >= 64) return;
     const meta = PROJECTILES[kind];
     if (!meta) return;
-    const img = this.add.image(0, 0, meta.texture).setTint(meta.tint).setDepth(9000);
+    const img = this.add.image(0, 0, meta.texture).setTint(meta.tint).setDepth(FX_TOP);
+    const glow = this.add
+      .image(0, 0, 'fx-glow')
+      .setDisplaySize(54, 44)
+      .setTint(PROJECTILE_GLOW[kind] || 0xffd27a)
+      .setAlpha(0.42)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(FX_TOP - 1);
     const proj = {
       kind,
       lx,
@@ -1519,7 +1585,8 @@ export class PlayScene extends Phaser.Scene {
       vx,
       vy,
       until: this.time.now + meta.ttl,
-      img
+      img,
+      glow
     };
     this.projectiles.push(proj);
     this.positionProjectile(proj);
@@ -1528,7 +1595,8 @@ export class PlayScene extends Phaser.Scene {
   positionProjectile(p) {
     const meta = PROJECTILES[p.kind];
     const pos = actorScreen(p.lx, p.ly);
-    p.img.setPosition(pos.x, pos.y - 12).setDepth(actorDepth(p.lx, p.ly) + 0.4);
+    p.img.setPosition(pos.x, pos.y - 12).setDepth(FX_TOP);
+    if (p.glow) p.glow.setPosition(pos.x, pos.y - 12).setDepth(FX_TOP - 1);
     if (meta.rotate && (p.vx || p.vy)) p.img.setRotation(Math.atan2(p.vy, p.vx));
   }
 
@@ -1548,7 +1616,7 @@ export class PlayScene extends Phaser.Scene {
       .image(pos.x, pos.y - 10, 'fx-spark')
       .setTint(tint)
       .setScale(0.6)
-      .setDepth(actorDepth(p.lx, p.ly) + 0.5);
+      .setDepth(FX_TOP);
     this.tweens.add({
       targets: spark,
       alpha: 0,
@@ -1556,12 +1624,13 @@ export class PlayScene extends Phaser.Scene {
       duration: 160,
       onComplete: () => spark.destroy()
     });
+    this.lighting?.flash(p.lx, p.ly, tint, 90, 190, 0.4);
     if (onHero && p.kind === 'web') {
       const web = this.add
         .image(pos.x, pos.y - 20, 'fx-web')
         .setDisplaySize(46, 46)
         .setAlpha(0.9)
-        .setDepth(actorDepth(p.lx, p.ly) + 0.5);
+        .setDepth(FX_TOP - 0.5);
       this.tweens.add({
         targets: web,
         alpha: 0,
@@ -1609,6 +1678,7 @@ export class PlayScene extends Phaser.Scene {
       }
       if (dead) {
         p.img.destroy();
+        if (p.glow) p.glow.destroy();
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -1624,7 +1694,14 @@ export class PlayScene extends Phaser.Scene {
   lobBomb(lx, ly, tx, ty) {
     if (this.projectiles.length >= 40) return;
     const shadow = this.add.image(0, 0, 'fx-shadow').setDisplaySize(26, 11).setAlpha(0.4).setDepth(8990);
-    const img = this.add.image(0, 0, 'fx-bomb').setDepth(9010);
+    const glow = this.add
+      .image(0, 0, 'fx-glow')
+      .setDisplaySize(64, 52)
+      .setTint(0xffa040)
+      .setAlpha(0.45)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(FX_TOP - 1);
+    const img = this.add.image(0, 0, 'fx-bomb').setDepth(FX_TOP);
     this.projectiles.push({
       kind: 'bomb',
       sx: lx,
@@ -1636,7 +1713,8 @@ export class PlayScene extends Phaser.Scene {
       t: 0,
       dur: 760,
       img,
-      shadow
+      shadow,
+      glow
     });
   }
 
@@ -1647,13 +1725,14 @@ export class PlayScene extends Phaser.Scene {
     p.ly = p.sy + (p.ty - p.sy) * k;
     const pos = actorScreen(p.lx, p.ly);
     const arc = Math.sin(k * Math.PI) * 46;
-    p.img.setPosition(pos.x, pos.y - 10 - arc).setDepth(actorDepth(p.lx, p.ly) + 0.5);
-    p.img.setRotation(k * 7);
+    p.img.setPosition(pos.x, pos.y - 10 - arc).setDepth(FX_TOP).setRotation(k * 7);
+    if (p.glow) p.glow.setPosition(pos.x, pos.y - 10 - arc).setDepth(FX_TOP - 1);
     p.shadow.setPosition(pos.x, pos.y - 2).setDepth(actorDepth(p.lx, p.ly) - 0.02);
     if (k >= 1) {
       p.dead = true;
       p.img.destroy();
       p.shadow.destroy();
+      if (p.glow) p.glow.destroy();
       this.explodeBomb(p.tx, p.ty, time);
     }
   }
@@ -1666,7 +1745,7 @@ export class PlayScene extends Phaser.Scene {
       .setTint(0xff8a3a)
       .setAlpha(0.85)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(actorDepth(tx, ty) + 0.6);
+      .setDepth(FX_TOP);
     this.tweens.add({
       targets: glow,
       alpha: 0,
@@ -1679,7 +1758,7 @@ export class PlayScene extends Phaser.Scene {
       .image(pos.x, pos.y - 12, 'fx-spark')
       .setTint(0xffd257)
       .setScale(1.2)
-      .setDepth(actorDepth(tx, ty) + 0.65);
+      .setDepth(FX_TOP + 0.1);
     this.tweens.add({
       targets: burst,
       alpha: 0,
@@ -1688,6 +1767,7 @@ export class PlayScene extends Phaser.Scene {
       duration: 260,
       onComplete: () => burst.destroy()
     });
+    this.lighting?.flash(tx, ty, 0xff8a3a, 230, 320, 0.65);
     this.cameras.main.shake(120, 0.006);
     playSfx('enemy-explode');
 
@@ -1790,7 +1870,7 @@ export class PlayScene extends Phaser.Scene {
       .setTint(tint)
       .setAlpha(0.75)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(actorDepth(lx, ly) + 0.45);
+      .setDepth(FX_TOP - 0.5);
     this.tweens.add({
       targets: glow,
       alpha: 0,
@@ -1803,7 +1883,7 @@ export class PlayScene extends Phaser.Scene {
       .image(pos.x, pos.y - 30, 'fx-spark')
       .setTint(tint)
       .setScale(scale)
-      .setDepth(actorDepth(lx, ly) + 0.5);
+      .setDepth(FX_TOP);
     this.tweens.add({
       targets: spark,
       alpha: 0,
@@ -1813,6 +1893,7 @@ export class PlayScene extends Phaser.Scene {
       ease: 'Cubic.easeOut',
       onComplete: () => spark.destroy()
     });
+    this.lighting?.flash(lx, ly, tint, 210, Math.min(duration, 420), 0.6);
   }
 
   /// Floating world-space message above a logical point.
@@ -1828,12 +1909,44 @@ export class PlayScene extends Phaser.Scene {
         strokeThickness: 4
       })
       .setOrigin(0.5)
-      .setDepth(9500);
+      .setDepth(FX_TOP + 40);
     this.tweens.add({
       targets: label,
       y: label.y - 26,
       alpha: 0,
       duration: 1500,
+      ease: 'Cubic.easeOut',
+      onComplete: () => label.destroy()
+    });
+  }
+
+  /// A bright floating damage number that pops up and fades above the target.
+  spawnDamageNumber(lx, ly, amount, color = '#ffffff', size = 15) {
+    const pos = actorScreen(lx, ly);
+    const label = this.add
+      .text(pos.x + (Math.random() - 0.5) * 12, pos.y - 30, `-${amount}`, {
+        fontFamily: '"Avenir Next", "Segoe UI", system-ui, sans-serif',
+        fontSize: `${size}px`,
+        fontStyle: 'bold',
+        color,
+        stroke: '#100a1e',
+        strokeThickness: 4
+      })
+      .setOrigin(0.5)
+      .setDepth(FX_TOP + 45)
+      .setScale(0.6);
+    this.tweens.add({
+      targets: label,
+      scale: 1.15,
+      duration: 120,
+      ease: 'Back.easeOut'
+    });
+    this.tweens.add({
+      targets: label,
+      y: label.y - 34,
+      alpha: 0,
+      duration: 680,
+      delay: 110,
       ease: 'Cubic.easeOut',
       onComplete: () => label.destroy()
     });
@@ -1878,7 +1991,7 @@ export class PlayScene extends Phaser.Scene {
           .setTint(type === 'ghost' ? 0x8fd8ff : 0x9dff7a)
           .setAlpha(0.85)
           .setBlendMode(Phaser.BlendModes.ADD)
-          .setDepth(tileDepth(c.x, c.y) + 0.4);
+          .setDepth(FX_TOP - 1);
         this.tweens.add({
           targets: fx,
           alpha: 0,
@@ -1922,7 +2035,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   spawnShockwave(lx, ly, maxR, dur, delay, color) {
-    const g = this.add.graphics().setDepth(actorDepth(lx, ly) - 0.005);
+    const g = this.add.graphics().setDepth(FX_TOP - 2);
     this.shockwaves.push({ x: lx, y: ly, maxR, dur, t: -delay, hit: false, g, color });
   }
 
@@ -2026,7 +2139,7 @@ export class PlayScene extends Phaser.Scene {
       .setTint(0xb98cff)
       .setAlpha(0.55)
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(actorDepth(lx, ly) + 0.4);
+      .setDepth(FX_TOP - 0.5);
     this.tweens.add({
       targets: flash,
       alpha: 0,
@@ -2034,6 +2147,7 @@ export class PlayScene extends Phaser.Scene {
       duration: 260,
       onComplete: () => flash.destroy()
     });
+    this.lighting?.flash(lx, ly, 0xb98cff, 190, 300, 0.5);
   }
 
   /// The Cinder Dragon strafes fireballs: one, or a three-way fan enraged.
@@ -2063,12 +2177,13 @@ export class PlayScene extends Phaser.Scene {
       .setOrigin(0.03, 0.5)
       .setDisplaySize(range * 1.05, range * 0.86)
       .setRotation(angle)
-      .setDepth(actorDepth(enemy.go.x, enemy.go.y) + 0.42)
+      .setDepth(FX_TOP - 2)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.92);
     enemy.breathFx = fx;
     enemy.breath = { range, half, dir: { x: dir.x, y: dir.y }, nextPuffAt: 0 };
     enemy.breathHit = false;
+    this.lighting?.flash(enemy.go.x, enemy.go.y, 0xff9a3a, 190, 280, 0.55);
     this.cameras.main.shake(120, 0.004);
   }
 
@@ -2108,7 +2223,7 @@ export class PlayScene extends Phaser.Scene {
         .image(ppos.x, ppos.y - 16, 'fx-spark')
         .setTint(Math.random() < 0.5 ? 0xffd257 : 0xff8a3a)
         .setScale(0.45 + Math.random() * 0.45)
-        .setDepth(actorDepth(puffLx, puffLy) + 0.45);
+        .setDepth(FX_TOP - 1);
       this.tweens.add({
         targets: puff,
         alpha: 0,
@@ -2140,7 +2255,7 @@ export class PlayScene extends Phaser.Scene {
     const lx = enemy.go.x;
     const ly = enemy.go.y;
     const pos = actorScreen(lx, ly);
-    const depth = actorDepth(lx, ly) + 0.6;
+    const depth = FX_TOP;
     const sprite = enemy.sprite;
     const shadow = enemy.shadow;
     let cleaned = false;
@@ -2192,6 +2307,7 @@ export class PlayScene extends Phaser.Scene {
     if (enemy.type === 'bonecolossus') {
       // Crumble: bone bursts tear through the giant, then it collapses.
       this.cameras.main.shake(360, 0.011);
+      this.lighting?.flash(lx, ly, 0xffe08a, 260, 500, 0.55);
       playSfx('boss-roar');
       sprite.setTint(0xd8d3c2);
       for (let i = 0; i < 7; i++) {
@@ -2229,6 +2345,7 @@ export class PlayScene extends Phaser.Scene {
     if (enemy.type === 'lichsovereign') {
       // Implosion: violet orbs close in as the lich collapses to a point, then bursts.
       this.cameras.main.flash(220, 90, 50, 160);
+      this.lighting?.flash(lx, ly, 0xb98cff, 280, 640, 0.6);
       playSfx('enemy-awaken');
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
@@ -2283,6 +2400,7 @@ export class PlayScene extends Phaser.Scene {
     // Cinder Dragon: tumbles out of the sky trailing fire and detonates.
     sprite.setTint(0xffb36a);
     this.cameras.main.shake(220, 0.008);
+    this.lighting?.flash(lx, ly, 0xff8a3a, 260, 640, 0.55);
     for (let i = 0; i < 5; i++) {
       at(110 * (i + 1), () => {
         burst(
@@ -2333,7 +2451,7 @@ export class PlayScene extends Phaser.Scene {
             .setTint(0x52ffb0)
             .setAlpha(0.9)
             .setBlendMode(Phaser.BlendModes.ADD)
-            .setDepth(tileDepth(gx, gy) + 0.5);
+            .setDepth(FX_TOP - 1);
           this.tweens.add({
             targets: glow,
             alpha: 0,
@@ -2346,7 +2464,7 @@ export class PlayScene extends Phaser.Scene {
             .image(c.x, c.y - 14, 'fx-spark')
             .setTint(0xb8ffe0)
             .setScale(1.2)
-            .setDepth(tileDepth(gx, gy) + 0.55);
+            .setDepth(FX_TOP);
           this.tweens.add({
             targets: spark,
             alpha: 0,
@@ -2355,6 +2473,7 @@ export class PlayScene extends Phaser.Scene {
             duration: 520,
             onComplete: () => spark.destroy()
           });
+          this.lighting?.flash(gx, gy, 0x52ffb0, 240, 620, 0.6);
         }
       }
     }
@@ -2419,12 +2538,14 @@ export class PlayScene extends Phaser.Scene {
 
     if (this.ended || this.leaving) {
       this.syncHeroVisual();
+      this.lighting?.update(time, delta);
       return;
     }
 
     // A lift ride locks the controls for the short fade between floors.
     if (this.riding) {
       this.syncHeroVisual();
+      this.lighting?.update(time, delta);
       return;
     }
 
@@ -2440,12 +2561,18 @@ export class PlayScene extends Phaser.Scene {
     const heroCell = cellFromLogical(this.heroBody.x, this.heroBody.y);
     const inOoze = this.oozeTiles.some((o) => o.x === heroCell.x && o.y === heroCell.y);
     const rooted = time < this.rootUntil;
+    const step = Math.min(delta, 50);
 
     if (time < this.knockbackUntil) {
-      // Knockback owns the velocity for a moment.
+      // Knockback owns the velocity for a moment; keep the smoothed velocity in
+      // step so control resumes softly when it ends.
+      this.heroVel.x = this.heroBody.body.velocity.x;
+      this.heroVel.y = this.heroBody.body.velocity.y;
     } else if (time < this.dashUntil) {
       // The assassin's shadow dash: a fast straight burst that cuts through foes.
-      this.heroBody.setVelocity(this.dashDir.x * DASH_SPEED, this.dashDir.y * DASH_SPEED);
+      this.heroVel.x = this.dashDir.x * DASH_SPEED;
+      this.heroVel.y = this.dashDir.y * DASH_SPEED;
+      this.heroBody.setVelocity(this.heroVel.x, this.heroVel.y);
       for (const enemy of this.enemies) {
         if (!enemy.alive || enemy.dormant || this.dashDamaged.has(enemy)) continue;
         const dashReach = 32 + (enemy.def.boss ? 22 : 0);
@@ -2460,6 +2587,8 @@ export class PlayScene extends Phaser.Scene {
         this.spawnDashTrail();
       }
     } else if (rooted) {
+      this.heroVel.x = 0;
+      this.heroVel.y = 0;
       this.heroBody.setVelocity(0, 0);
     } else if (move) {
       this.facing.x = move.x;
@@ -2473,9 +2602,21 @@ export class PlayScene extends Phaser.Scene {
       this.lastLogicalDir.x = lx;
       this.lastLogicalDir.y = ly;
       const speed = this.heroDef.speed * (inOoze ? OOZE_SLOW : 1);
-      this.heroBody.setVelocity(lx * speed, ly * speed);
+      // Ease toward the target velocity so starts, turns and stops glide
+      // instead of snapping, while staying responsive on a finger or key.
+      const k = 1 - Math.exp(-step / 55);
+      this.heroVel.x += (lx * speed - this.heroVel.x) * k;
+      this.heroVel.y += (ly * speed - this.heroVel.y) * k;
+      this.heroBody.setVelocity(this.heroVel.x, this.heroVel.y);
     } else {
-      this.heroBody.setVelocity(0, 0);
+      const k = 1 - Math.exp(-step / 42);
+      this.heroVel.x -= this.heroVel.x * k;
+      this.heroVel.y -= this.heroVel.y * k;
+      if (Math.hypot(this.heroVel.x, this.heroVel.y) < 4) {
+        this.heroVel.x = 0;
+        this.heroVel.y = 0;
+      }
+      this.heroBody.setVelocity(this.heroVel.x, this.heroVel.y);
     }
 
     if (Phaser.Input.Keyboard.JustDown(this.cursors.space)) this.tryAttack();
@@ -2509,6 +2650,8 @@ export class PlayScene extends Phaser.Scene {
     this.rootOverlay.setVisible(rooted);
     this.updateHeroVisual(time, delta);
     this.tileView.refresh(this.cameras.main);
+    // Lighting, flicker, embers and dust keep animating every frame.
+    this.lighting?.update(time, delta);
   }
 
   // --- Leaving the run -------------------------------------------------------
@@ -2535,7 +2678,10 @@ export class PlayScene extends Phaser.Scene {
 
     if (won) {
       this.cameras.main.flash(200, 70, 235, 165);
+      this.lighting?.flash(this.heroBody.x, this.heroBody.y, 0x52ffb0, 280, 500, 0.6);
       playSfx('portal');
+    } else {
+      this.lighting?.flash(this.heroBody.x, this.heroBody.y, 0xff4a5a, 240, 420, 0.55);
     }
 
     let defeated = 0;

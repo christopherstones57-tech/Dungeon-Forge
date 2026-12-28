@@ -10,7 +10,9 @@ export const TILE = {
   BRAZIER: 6,
   CRATE: 7,
   EXIT: 8,
-  LIFT: 9
+  LIFT: 9,
+  WATER: 10,
+  LAVA: 11
 };
 
 // anchorY is the pixel in the texture that sits on the tile's floor-diamond
@@ -83,7 +85,9 @@ export const TILE_DEFS = {
     solid: true,
     anchorY: 62,
     lift: 38,
-    textures: ['tile-brazier']
+    textures: ['tile-brazier'],
+    // Warm torch flare fed to the dynamic lighting layer.
+    light: { kind: 'torch', color: 0xffb45c, width: 240, height: 184, alpha: 0.55, offsetY: -24 }
   },
   [TILE.CRATE]: {
     id: TILE.CRATE,
@@ -101,9 +105,12 @@ export const TILE_DEFS = {
     solid: false,
     exit: true,
     ground: true,
+    animated: true,
     anchorY: 34,
     lift: 12,
-    textures: ['tile-exit-0', 'tile-exit-1', 'tile-exit-2', 'tile-exit-3']
+    textures: ['tile-exit-0', 'tile-exit-1', 'tile-exit-2', 'tile-exit-3'],
+    // Emerald portal glow fed to the dynamic lighting layer.
+    light: { kind: 'portal', color: 0x3dffb0, width: 190, height: 150, alpha: 0.42, offsetY: -8 }
   },
   [TILE.LIFT]: {
     id: TILE.LIFT,
@@ -111,9 +118,35 @@ export const TILE_DEFS = {
     walkable: true,
     solid: false,
     ground: true,
+    animated: true,
     anchorY: 16,
     lift: 0,
     textures: ['tile-lift-0', 'tile-lift-1', 'tile-lift-2', 'tile-lift-3']
+  },
+  [TILE.WATER]: {
+    id: TILE.WATER,
+    name: 'Water',
+    walkable: false,
+    solid: true,
+    ground: true,
+    animated: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-water-0', 'tile-water-1', 'tile-water-2', 'tile-water-3']
+  },
+  [TILE.LAVA]: {
+    id: TILE.LAVA,
+    name: 'Lava',
+    walkable: true,
+    solid: false,
+    hazard: true,
+    ground: true,
+    animated: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-lava-0', 'tile-lava-1', 'tile-lava-2', 'tile-lava-3'],
+    // Molten glow fed to the dynamic lighting layer.
+    light: { kind: 'lava', color: 0xff6a2a, width: 112, height: 84, alpha: 0.34, offsetY: -2 }
   }
 };
 
@@ -125,7 +158,9 @@ export const PALETTE_TILES = [
   TILE.SPIKES,
   TILE.BRAZIER,
   TILE.CRATE,
-  TILE.EXIT
+  TILE.EXIT,
+  TILE.WATER,
+  TILE.LAVA
 ];
 
 function hashCell(gx, gy, salt = 0) {
@@ -140,7 +175,9 @@ export function tileTexture(tileId, gx = 0, gy = 0, frame = 0) {
   const def = TILE_DEFS[tileId];
   if (!def || !def.textures.length) return null;
   if (def.textures.length === 1) return def.textures[0];
-  if (tileId === TILE.EXIT || tileId === TILE.LIFT) return def.textures[frame % def.textures.length];
+  // Animated tiles (portals, lifts, water, lava) advance frame by frame so
+  // every copy of the tile shares one shimmer; static floors vary by cell.
+  if (def.animated) return def.textures[frame % def.textures.length];
   return def.textures[hashCell(gx, gy) % def.textures.length];
 }
 

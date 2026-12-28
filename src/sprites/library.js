@@ -139,24 +139,33 @@ export function loadLibrary() {
   return lib;
 }
 
+/// The plain JSON form of the sprite library, ready to store or export.
+export function spriteLibraryData(lib) {
+  return {
+    version: 1,
+    sprites: lib.sprites.map((sprite) => ({
+      id: sprite.id,
+      name: sprite.name,
+      kind: sprite.kind,
+      hero: sprite.hero || null,
+      ...encodeFrames(sprite.frames)
+    })),
+    custom: (lib.custom || []).slice(0, 4)
+  };
+}
+
 export function saveLibrary(lib) {
   try {
-    const data = {
-      version: 1,
-      sprites: lib.sprites.map((sprite) => ({
-        id: sprite.id,
-        name: sprite.name,
-        kind: sprite.kind,
-        hero: sprite.hero || null,
-        ...encodeFrames(sprite.frames)
-      })),
-      custom: (lib.custom || []).slice(0, 4)
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(spriteLibraryData(lib)));
     return true;
   } catch (err) {
     return false;
   }
+}
+
+/// Everything stored about custom sprites, for the export panel.
+export function exportSpriteData() {
+  return spriteLibraryData(loadLibrary());
 }
 
 // --- Textures ---------------------------------------------------------------

@@ -473,6 +473,8 @@ export class HudScene extends Phaser.Scene {
       g.clear();
       if (can) {
         const pulse = 0.5 + 0.5 * Math.sin(time * 0.006);
+        g.fillStyle(0x04030c, 0.35);
+        g.fillCircle(c.x, c.y + 3, c.r);
         g.fillStyle(0x110d22, 0.92);
         g.fillCircle(c.x, c.y, c.r);
         g.lineStyle(2.4, 0x49d6ff, 0.7 + 0.3 * pulse);
@@ -497,6 +499,8 @@ export class HudScene extends Phaser.Scene {
         ? this.play.powerState()
         : { remaining: 0, total: 1, ready: true };
     g.clear();
+    g.fillStyle(0x04030c, 0.35);
+    g.fillCircle(c.x, c.y + 3, c.r);
     g.fillStyle(0x110d22, 0.9);
     g.fillCircle(c.x, c.y, c.r);
     g.lineStyle(2.4, state.ready ? UI.gold : 0x3a3260, 0.95);

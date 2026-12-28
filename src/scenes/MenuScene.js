@@ -122,40 +122,53 @@ export class MenuScene extends Phaser.Scene {
     this.studioButton = makeButton(this, {
       x: 0,
       y: 0,
-      w: 86,
+      w: 66,
       h: 46,
       label: 'Sprites',
       icon: 'paintbrush',
-      iconSize: 16,
+      iconSize: 15,
       variant: 'secondary',
-      fontSize: 12,
+      fontSize: 11,
       onClick: () => this.openStudio()
     });
 
     this.musicButton = makeButton(this, {
       x: 0,
       y: 0,
-      w: 86,
+      w: 66,
       h: 46,
       label: 'Music',
       icon: 'music',
-      iconSize: 16,
+      iconSize: 15,
       variant: 'secondary',
-      fontSize: 12,
+      fontSize: 11,
       onClick: () => this.openMusic()
     });
 
     this.sfxButton = makeButton(this, {
       x: 0,
       y: 0,
-      w: 86,
+      w: 66,
       h: 46,
       label: 'SFX',
       icon: 'volume-2',
-      iconSize: 16,
+      iconSize: 15,
       variant: 'secondary',
-      fontSize: 12,
+      fontSize: 11,
       onClick: () => this.openSfx()
+    });
+
+    this.exportButton = makeButton(this, {
+      x: 0,
+      y: 0,
+      w: 66,
+      h: 46,
+      label: 'Export',
+      icon: 'download',
+      iconSize: 15,
+      variant: 'secondary',
+      fontSize: 11,
+      onClick: () => this.openExport()
     });
 
     this.hint = this.add
@@ -383,6 +396,12 @@ export class MenuScene extends Phaser.Scene {
     this.scene.start('Sfx');
   }
 
+  openExport() {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.scene.start('Export');
+  }
+
   onResize(gameSize) {
     this.cameras.resize(gameSize.width, gameSize.height);
     this.layout(gameSize);
@@ -429,9 +448,10 @@ export class MenuScene extends Phaser.Scene {
       this.buildButton.setPosition(rightX, buildY + buildH / 2);
       const studioRowY = buildY + buildH + btnGap;
       const studioRowCenter = studioRowY + studioRowH / 2;
-      this.studioButton.setPosition(rightX - 93, studioRowCenter);
-      this.musicButton.setPosition(rightX, studioRowCenter);
-      this.sfxButton.setPosition(rightX + 93, studioRowCenter);
+      this.studioButton.setPosition(rightX - 108, studioRowCenter);
+      this.musicButton.setPosition(rightX - 36, studioRowCenter);
+      this.sfxButton.setPosition(rightX + 36, studioRowCenter);
+      this.exportButton.setPosition(rightX + 108, studioRowCenter);
       this.hint.setFontSize(12).setPosition(rightX, h - Math.max(16, h * 0.05));
     } else {
       const compact = h < 640;
@@ -470,9 +490,10 @@ export class MenuScene extends Phaser.Scene {
       this.buildButton.setPosition(w / 2, y + buildH / 2);
       y += buildH + btnGap;
       const rowY = y + studioH / 2;
-      this.studioButton.setPosition(w / 2 - 93, rowY);
-      this.musicButton.setPosition(w / 2, rowY);
-      this.sfxButton.setPosition(w / 2 + 93, rowY);
+      this.studioButton.setPosition(w / 2 - 108, rowY);
+      this.musicButton.setPosition(w / 2 - 36, rowY);
+      this.sfxButton.setPosition(w / 2 + 36, rowY);
+      this.exportButton.setPosition(w / 2 + 108, rowY);
       this.hint.setFontSize(compact ? 11 : 12).setPosition(w / 2, h - Math.max(20, h * 0.034));
     }
 
