@@ -1,8 +1,8 @@
 # Dungeon Forge
 
-Version 0.3.1
+Version 0.4.0
 
-A self-contained isometric dungeon builder and action game. Paint up to 128×128-tile floors and stack four of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, and play the dungeon right away — on a phone, in the browser or in the Windows desktop app.
+A self-contained isometric dungeon builder and action game. Paint up to 128×128-tile floors and stack up to ten of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, and play the dungeon right away — on a phone, in the browser or in the Windows desktop app.
 
 Everything runs client-side with no build step and no server. Levels, custom sprites, songs, sound effects and settings are saved locally in `localStorage`.
 
@@ -22,7 +22,7 @@ Only the ZIP produced by **Export** is a **finished game** — the locked produc
 1. Open `index.html` (or use the Run button in FreeMilk, or launch the Windows desktop app).
 2. Pick a hero on the title screen — the **Knight**, the **Wizard** (fireball), the **Elf** (piercing arrow volley) or the **Assassin** (shadow dash). Tap **Edit** to repaint any hero's four-frame sprite in the Sprite Studio.
 3. **Play** — run the current level. Movement is WASD or the arrow keys, **Space** attacks, **E** or **Shift** casts the hero's power, and **F** rides a lift or interacts. Touch players drag to move and tap to attack.
-4. **Level Builder** — paint, erase, rectangle-fill and flood-fill blocks, place enemies, lifts and bosses, and switch between floors 1–4. Includes pan, zoom, a minimap and undo/redo.
+4. **Level Builder** — paint, erase, rectangle-fill and flood-fill blocks, place enemies, lifts and bosses, and switch between floors 1–10. Includes pan, zoom, a minimap and undo/redo.
 5. **Sprites** — a 24×24 pixel sprite studio with four animation frames, onion skin, palette tools and custom sprite libraries used by the editor and play mode.
 6. **Music** — a 16-step (four-page) chiptune tracker with pulse lead, triangle bass, harmony and noise drums. Save songs and pick a menu theme and a theme for each level.
 7. **SFX** — a sound-effect synth with waveform, pitch sweep, vibrato, noise mix, envelope and event assignments.
@@ -30,7 +30,7 @@ Only the ZIP produced by **Export** is a **finished game** — the locked produc
 
 ### Dungeons, enemies and bosses
 
-- Tiles: stone and cave floors, water pools, molten lava, walls, doorways, spikes, braziers, crates, animated lift shafts and the exit portal. Play mode adds a dynamic torchlit lighting layer, drifting embers and dust, hit flashes, floating damage numbers and smooth floor transitions.
+- Tiles: fourteen background floors (stone, cave, grass, dirt, sand, snow, ice, wood, brick, marble, carpet, crystal, fungus and bone), water pools, molten lava, walls, doorways, spikes, braziers, crates, animated lift shafts and the exit portal. Play mode adds a dynamic torchlit lighting layer, drifting embers and dust, hit flashes, floating damage numbers and smooth floor transitions.
 - Enemies (24×24, four-frame): slime, skeleton, bat, goblin archer, ghost, giant spider, orc brute, necromancer, mimic and fire imp — each with its own attack and behaviour.
 - Bosses (48×48, two phases): the Bone Colossus, the Lich Sovereign and the Cinder Dragon. Defeating a level's guardian opens the exit.
 

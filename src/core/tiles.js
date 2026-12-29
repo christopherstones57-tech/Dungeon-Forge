@@ -12,8 +12,23 @@ export const TILE = {
   EXIT: 8,
   LIFT: 9,
   WATER: 10,
-  LAVA: 11
+  LAVA: 11,
+  GRASS: 12,
+  DIRT: 13,
+  SAND: 14,
+  SNOW: 15,
+  ICE: 16,
+  WOOD: 17,
+  BRICK: 18,
+  MARBLE: 19,
+  CARPET: 20,
+  CRYSTAL: 21,
+  FUNGUS: 22,
+  BONE: 23
 };
+
+/// Highest tile id in the table; saved maps reject anything above it.
+export const MAX_TILE_ID = Math.max(...Object.values(TILE));
 
 // anchorY is the pixel in the texture that sits on the tile's floor-diamond
 // centre. lift is how far the artwork rises above that point (used by picking).
@@ -147,12 +162,150 @@ export const TILE_DEFS = {
     textures: ['tile-lava-0', 'tile-lava-1', 'tile-lava-2', 'tile-lava-3'],
     // Molten glow fed to the dynamic lighting layer.
     light: { kind: 'lava', color: 0xff6a2a, width: 112, height: 84, alpha: 0.34, offsetY: -2 }
+  },
+  [TILE.GRASS]: {
+    id: TILE.GRASS,
+    name: 'Grass',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-grass-0', 'tile-grass-1', 'tile-grass-2']
+  },
+  [TILE.DIRT]: {
+    id: TILE.DIRT,
+    name: 'Dirt',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-dirt-0', 'tile-dirt-1', 'tile-dirt-2']
+  },
+  [TILE.SAND]: {
+    id: TILE.SAND,
+    name: 'Sand',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-sand-0', 'tile-sand-1', 'tile-sand-2']
+  },
+  [TILE.SNOW]: {
+    id: TILE.SNOW,
+    name: 'Snow',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-snow-0', 'tile-snow-1', 'tile-snow-2']
+  },
+  [TILE.ICE]: {
+    id: TILE.ICE,
+    name: 'Ice',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-ice-0', 'tile-ice-1', 'tile-ice-2']
+  },
+  [TILE.WOOD]: {
+    id: TILE.WOOD,
+    name: 'Wood',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-wood-0', 'tile-wood-1', 'tile-wood-2']
+  },
+  [TILE.BRICK]: {
+    id: TILE.BRICK,
+    name: 'Brick',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-brick-0', 'tile-brick-1', 'tile-brick-2']
+  },
+  [TILE.MARBLE]: {
+    id: TILE.MARBLE,
+    name: 'Marble',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-marble-0', 'tile-marble-1', 'tile-marble-2']
+  },
+  [TILE.CARPET]: {
+    id: TILE.CARPET,
+    name: 'Carpet',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-carpet-0', 'tile-carpet-1', 'tile-carpet-2']
+  },
+  [TILE.CRYSTAL]: {
+    id: TILE.CRYSTAL,
+    name: 'Crystal',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-crystal-0', 'tile-crystal-1', 'tile-crystal-2'],
+    // Pale arcane shimmer fed to the dynamic lighting layer.
+    light: { kind: 'portal', color: 0x9a86ff, width: 108, height: 82, alpha: 0.28, offsetY: -2 }
+  },
+  [TILE.FUNGUS]: {
+    id: TILE.FUNGUS,
+    name: 'Fungus',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-fungus-0', 'tile-fungus-1', 'tile-fungus-2'],
+    // Bioluminescent cap glow fed to the dynamic lighting layer.
+    light: { kind: 'portal', color: 0x56e3b4, width: 92, height: 70, alpha: 0.22, offsetY: -2 }
+  },
+  [TILE.BONE]: {
+    id: TILE.BONE,
+    name: 'Bone',
+    walkable: true,
+    solid: false,
+    ground: true,
+    anchorY: 16,
+    lift: 0,
+    textures: ['tile-bone-0', 'tile-bone-1', 'tile-bone-2']
   }
 };
 
+// Floor blocks come first so the background trays are the first thing the
+// palette shows, then walls and props, hazards and the exit portal.
 export const PALETTE_TILES = [
   TILE.STONE,
   TILE.CAVE,
+  TILE.GRASS,
+  TILE.DIRT,
+  TILE.SAND,
+  TILE.SNOW,
+  TILE.ICE,
+  TILE.WOOD,
+  TILE.BRICK,
+  TILE.MARBLE,
+  TILE.CARPET,
+  TILE.CRYSTAL,
+  TILE.FUNGUS,
+  TILE.BONE,
   TILE.WALL,
   TILE.DOOR,
   TILE.SPIKES,

@@ -1,10 +1,10 @@
-import { TILE, TILE_DEFS, isWalkable, isHazard, isExit } from './tiles.js';
+import { TILE, TILE_DEFS, MAX_TILE_ID, isWalkable, isHazard, isExit } from './tiles.js';
 import { GRID } from './iso.js';
 import { isFinishedGame, finishedField } from './finished.js';
 
 export const SAVE_KEY = 'dungeon-forge-level-v1';
-// A level can stack up to four floors that share the same 128×128 grid.
-export const MAX_FLOORS = 4;
+// A level can stack up to ten floors that share the same 128×128 grid.
+export const MAX_FLOORS = 10;
 const DEFAULT_START = { x: 30, y: 70 };
 
 export function cellIndex(x, y) {
@@ -548,7 +548,7 @@ function validTileArray(arr) {
   if (!Array.isArray(arr) || arr.length !== GRID * GRID) return false;
   for (let i = 0; i < arr.length; i++) {
     const v = arr[i];
-    if (!Number.isInteger(v) || v < 0 || v > TILE.LAVA) return false;
+    if (!Number.isInteger(v) || v < 0 || v > MAX_TILE_ID) return false;
   }
   return true;
 }
@@ -561,7 +561,7 @@ function validLegacyTileArray(arr) {
   if (!Array.isArray(arr) || arr.length !== LEGACY_GRID * LEGACY_GRID) return false;
   for (let i = 0; i < arr.length; i++) {
     const v = arr[i];
-    if (!Number.isInteger(v) || v < 0 || v > TILE.LAVA) return false;
+    if (!Number.isInteger(v) || v < 0 || v > MAX_TILE_ID) return false;
   }
   return true;
 }

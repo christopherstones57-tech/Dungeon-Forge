@@ -17,7 +17,19 @@ const COLORS = {
   [TILE.EXIT]: '#35e08f',
   [TILE.LIFT]: '#49d6ff',
   [TILE.WATER]: '#2f8ed6',
-  [TILE.LAVA]: '#ff6a2a'
+  [TILE.LAVA]: '#ff6a2a',
+  [TILE.GRASS]: '#4f9a58',
+  [TILE.DIRT]: '#7a5a3c',
+  [TILE.SAND]: '#d6b46c',
+  [TILE.SNOW]: '#dbe7f8',
+  [TILE.ICE]: '#7fc6e8',
+  [TILE.WOOD]: '#9a6a3a',
+  [TILE.BRICK]: '#a45644',
+  [TILE.MARBLE]: '#d8cfba',
+  [TILE.CARPET]: '#a72c44',
+  [TILE.CRYSTAL]: '#8a78e8',
+  [TILE.FUNGUS]: '#4e8a72',
+  [TILE.BONE]: '#b9b09a'
 };
 
 export function ensureMinimapTexture(scene, key) {

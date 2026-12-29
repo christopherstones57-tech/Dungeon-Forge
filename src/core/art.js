@@ -1,6 +1,6 @@
 // Every texture in the game is drawn here in code: the knight and slime pixel
-// sprites frame by frame, the eight ready-made dungeon blocks, and the small
-// effect textures the scenes share.
+// sprites frame by frame, the ready-made dungeon blocks and background floors,
+// and the small effect textures the scenes share.
 
 import { PixelBuffer, renderPixelBuffer } from './PixelRenderer.js';
 import { KNIGHT_PALETTE, SLIME_PALETTE, TILE_PALETTE } from '../sprites/palette.js';
@@ -540,6 +540,551 @@ function drawCaveFloor(ctx, variant) {
   ctx.lineWidth = 1.4;
   ctx.stroke();
 }
+
+// --- Extra background floor tiles (64×32) -----------------------------------
+
+/// Paints a clipped isometric floor diamond in a shared light-to-dark gradient
+/// so every background floor catches the same light, then runs `draw` inside
+/// the clipped diamond.
+function paintFloorDiamond(ctx, stops, draw) {
+  const cx = 32;
+  const cy = 16;
+  diamondPath(ctx, cx, cy);
+  const g = ctx.createLinearGradient(6, 2, 58, 30);
+  g.addColorStop(0, stops[0]);
+  g.addColorStop(0.5, stops[1]);
+  g.addColorStop(1, stops[2]);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.save();
+  diamondPath(ctx, cx, cy);
+  ctx.clip();
+  draw();
+  ctx.restore();
+}
+
+function strokeFloorEdge(ctx, color) {
+  diamondPath(ctx, 32, 16);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+}
+
+function drawGrassFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#69a85a', '#3f7f49', '#224d30'], () => {
+    // Sunlit patches and damp dark moss.
+    const patches = [
+      [25, 12, 9, 3.4, 'rgba(150,205,110,0.5)'],
+      [40, 19, 9, 3.6, 'rgba(34,78,48,0.55)'],
+      [31, 23, 8, 2.6, 'rgba(28,66,44,0.45)'],
+      [37, 11, 6, 2.2, 'rgba(136,190,104,0.4)']
+    ];
+    patches.forEach(([x, y, rx, ry, color], i) => {
+      if (i % 3 === variant % 3) return;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+      ctx.fill();
+    });
+    // Tufts of grass blades.
+    const tufts = [
+      [22, 16], [30, 11], [38, 14], [43, 20], [28, 22], [36, 22], [19, 18], [46, 15]
+    ];
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = tufts[(i * 2 + variant) % tufts.length];
+      ctx.strokeStyle = i % 2 ? 'rgba(168,224,120,0.85)' : 'rgba(42,96,56,0.85)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(x - 1.6, y);
+      ctx.lineTo(x - 2.4, y - 3);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y - 3.6);
+      ctx.moveTo(x + 1.6, y);
+      ctx.lineTo(x + 2.4, y - 3);
+      ctx.stroke();
+    }
+    // A tiny wildflower head.
+    const flowers = [[26, 19, '#ffe28a'], [41, 13, '#f2b6ff'], [34, 25, '#ffffff']];
+    const [fx, fy, fc] = flowers[variant % flowers.length];
+    ctx.fillStyle = fc;
+    ctx.fillRect(fx - 1, fy, 1, 1);
+    ctx.fillRect(fx + 1, fy, 1, 1);
+    ctx.fillRect(fx, fy - 1, 1, 1);
+    ctx.fillRect(fx, fy + 1, 1, 1);
+    ctx.fillStyle = '#ffd257';
+    ctx.fillRect(fx, fy, 1, 1);
+  });
+  strokeFloorEdge(ctx, '#102a1b');
+}
+
+function drawDirtFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#8d6a48', '#64452b', '#3a281a'], () => {
+    // Packed earth patches and shallow ruts.
+    const clods = [
+      [24, 13, 7, 2.6], [41, 18, 8, 2.8], [31, 23, 6.4, 2.4], [38, 10, 5, 2], [20, 19, 4.6, 1.8]
+    ];
+    for (let i = 0; i < 4; i++) {
+      const [x, y, rx, ry] = clods[(i + variant) % clods.length];
+      ctx.fillStyle = i % 2 ? 'rgba(46,30,18,0.55)' : 'rgba(120,92,64,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+      ctx.fill();
+    }
+    // Pebbles with a top highlight.
+    const pebbles = [
+      [27, 11, 3], [40, 21, 2.7], [34, 17, 2.6], [21, 17, 2.2], [45, 15, 2.4], [30, 24, 2.2]
+    ];
+    for (let i = 0; i < 3; i++) {
+      const [x, y, s] = pebbles[(i * 2 + variant) % pebbles.length];
+      ctx.fillStyle = 'rgba(26,16,10,0.55)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, s, s * 0.55, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(160,132,100,0.9)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, s * 0.85, s * 0.45, 0, 0, TAU);
+      ctx.fill();
+    }
+    // A dry crack across the packed earth.
+    ctx.strokeStyle = 'rgba(34,21,12,0.6)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(18, 17);
+    ctx.lineTo(25, 15);
+    ctx.lineTo(30, 18);
+    ctx.lineTo(37, 17);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(210,180,140,0.28)';
+    for (const [x, y] of [[23, 20], [36, 13], [44, 17]]) ctx.fillRect(x, y, 2, 1);
+  });
+  strokeFloorEdge(ctx, '#1e130b');
+}
+
+function drawSandFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#ecd08e', '#c8a160', '#93703f'], () => {
+    // Wind-blown ripple lines.
+    const phases = variant * 0.9;
+    for (let i = 0; i < 4; i++) {
+      const yBase = 9 + i * 5.2;
+      ctx.strokeStyle = i % 2 ? 'rgba(255,238,190,0.5)' : 'rgba(120,88,46,0.42)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (let x = 6; x <= 58; x += 3) {
+        const y = yBase + Math.sin(x * 0.17 + phases + i) * 1.5;
+        if (x === 6) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // A little shell and scattered grit.
+    const shells = [[25, 19], [40, 13], [33, 23]];
+    const [sx, sy] = shells[variant % shells.length];
+    ctx.strokeStyle = 'rgba(255,244,220,0.85)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.6, Math.PI * 0.15, Math.PI * 1.1);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(96,70,36,0.5)';
+    for (const [x, y] of [[20, 16], [36, 17], [44, 20], [29, 12], [47, 13]]) {
+      ctx.fillRect(x, y, 1, 1);
+    }
+  });
+  strokeFloorEdge(ctx, '#4a3417');
+}
+
+function drawSnowFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#f7fbff', '#d6e3f7', '#a2b6dd'], () => {
+    // Soft snow drifts catching blue shadow.
+    const drifts = [
+      [25, 13, 11, 3.6], [39, 20, 12, 3.8], [31, 23, 9, 2.8], [41, 11, 7, 2.4]
+    ];
+    for (let i = 0; i < 3; i++) {
+      const [x, y, rx, ry] = drifts[(i + variant) % drifts.length];
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.85)' : 'rgba(146,170,220,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+      ctx.fill();
+    }
+    // A single blue footprint and crisp white glints.
+    const prints = [[22, 18], [34, 12], [42, 17]];
+    const [sx, sy] = prints[variant % prints.length];
+    ctx.fillStyle = 'rgba(120,146,206,0.55)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 2.4, 1.2, 0.4, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    for (const [x, y] of [[27, 10], [38, 16], [31, 21], [45, 19]]) {
+      ctx.fillRect(x, y, 2, 1);
+      ctx.fillRect(x, y - 1, 1, 3);
+    }
+  });
+  strokeFloorEdge(ctx, '#31456f');
+}
+
+function drawIceFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#c2f1ff', '#74bfe6', '#2f709f'], () => {
+    // Frosted facets embedded in the ice.
+    const shards = [
+      [[12, 16], [24, 9], [33, 15], [24, 17]],
+      [[31, 19], [43, 12], [53, 17], [42, 21]],
+      [[22, 22], [32, 17], [40, 23], [31, 26]]
+    ];
+    ctx.fillStyle = 'rgba(226,248,255,0.42)';
+    polyPath(ctx, shards[variant % shards.length]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(240,252,255,0.6)';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    // Cracks running across the ice.
+    const cracks = [
+      [[16, 18], [26, 14], [31, 17], [42, 12]],
+      [[20, 13], [28, 19], [37, 16], [46, 20]],
+      [[24, 22], [33, 17], [39, 22], [47, 17]]
+    ][variant % 3];
+    ctx.strokeStyle = 'rgba(236,253,255,0.8)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    cracks.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(18,66,104,0.55)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    cracks.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x + 0.6, y + 1) : ctx.lineTo(x + 0.6, y + 1)));
+    ctx.stroke();
+    // Bright glints.
+    star4(ctx, 26, 14, 2.6, '#ffffff', 0.9);
+    star4(ctx, 41, 18, 2, '#e6fbff', 0.75);
+  });
+  strokeFloorEdge(ctx, '#0e2e4f');
+}
+
+function drawWoodFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#b47d46', '#7f532a', '#4d3018'], () => {
+    // Plank seams running along the isometric grain.
+    ctx.strokeStyle = 'rgba(40,22,9,0.72)';
+    ctx.lineWidth = 1.3;
+    for (const o of [-12, -4, 4, 12]) {
+      ctx.beginPath();
+      ctx.moveTo(2, 16 + o - 15);
+      ctx.lineTo(62, 16 + o + 15);
+      ctx.stroke();
+    }
+    // Staggered plank ends with tiny nails.
+    const seams = [[22, 10], [39, 13], [28, 21], [44, 23]];
+    for (let i = 0; i < 2; i++) {
+      const [x, y] = seams[(i * 2 + variant) % seams.length];
+      ctx.beginPath();
+      ctx.moveTo(x, y - 4);
+      ctx.lineTo(x + 2.5, y + 4);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(226,196,140,0.6)';
+      ctx.fillRect(x + 1, y - 3, 1, 1);
+      ctx.fillRect(x + 1, y + 2, 1, 1);
+    }
+    // Wood grain strokes.
+    ctx.strokeStyle = 'rgba(58,34,14,0.4)';
+    ctx.lineWidth = 0.9;
+    for (let i = 0; i < 3; i++) {
+      const y = 11 + ((i * 6 + variant * 2) % 12);
+      ctx.beginPath();
+      ctx.moveTo(18 + i * 6, y);
+      ctx.quadraticCurveTo(28 + i * 5, y + 3, 42 + i * 4, y + 1);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,222,170,0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(5, 15);
+    ctx.lineTo(31, 2.5);
+    ctx.stroke();
+  });
+  strokeFloorEdge(ctx, '#26150a');
+}
+
+function drawBrickFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#b4674d', '#854034', '#52241f'], () => {
+    // Brick courses laid along both isometric axes.
+    ctx.strokeStyle = 'rgba(40,14,12,0.6)';
+    ctx.lineWidth = 1.2;
+    for (let o = -12; o <= 12; o += 8) {
+      ctx.beginPath();
+      ctx.moveTo(2, 17 + o - 15);
+      ctx.lineTo(62, 17 + o + 15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(2, 30 - o);
+      ctx.lineTo(62, -o);
+      ctx.stroke();
+    }
+    // Staggered mortar joints and lit top edges.
+    const joints = [[22, 12], [30, 16], [38, 11], [42, 20], [27, 21], [35, 24], [46, 15]];
+    ctx.fillStyle = 'rgba(40,14,12,0.65)';
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = joints[(i * 2 + variant) % joints.length];
+      ctx.fillRect(x, y, 1, 3);
+    }
+    ctx.fillStyle = 'rgba(255,206,170,0.22)';
+    for (let i = 0; i < 3; i++) {
+      const [x, y] = joints[(i * 3 + variant) % joints.length];
+      ctx.fillRect(x - 2, y - 1, 4, 1);
+    }
+    ctx.strokeStyle = 'rgba(255,214,180,0.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(4, 15);
+    ctx.lineTo(31, 2.2);
+    ctx.stroke();
+  });
+  strokeFloorEdge(ctx, '#2a100d');
+}
+
+function drawMarbleFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#f1ebda', '#cfc4ad', '#968b75'], () => {
+    // Checkerboard marble flags: the top and bottom quarters shade darker.
+    polyPath(ctx, [[32, 1], [48, 8.5], [32, 16], [16, 8.5]]);
+    ctx.fillStyle = 'rgba(92,82,68,0.34)';
+    ctx.fill();
+    polyPath(ctx, [[32, 31], [48, 23.5], [32, 16], [16, 23.5]]);
+    ctx.fillStyle = 'rgba(92,82,68,0.34)';
+    ctx.fill();
+    // Gold inlay around the diamond.
+    ctx.strokeStyle = 'rgba(201,163,84,0.8)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(3, 16);
+    ctx.lineTo(32, 1.5);
+    ctx.lineTo(61, 16);
+    ctx.lineTo(32, 30.5);
+    ctx.closePath();
+    ctx.stroke();
+    // Delicate veins.
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(22, 10);
+    ctx.quadraticCurveTo(30, 8, 36, 12);
+    ctx.moveTo(28, 22);
+    ctx.quadraticCurveTo(36, 19, 43, 22);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(86,76,62,0.32)';
+    ctx.beginPath();
+    ctx.moveTo(20, 20);
+    ctx.quadraticCurveTo(26, 17, 33, 19);
+    ctx.stroke();
+    // Gold studs.
+    ctx.fillStyle = 'rgba(232,196,112,0.9)';
+    for (const [x, y] of [[32, 8.5], [32, 23.5]]) {
+      ctx.beginPath();
+      ctx.arc(x, y, 1.2, 0, TAU);
+      ctx.fill();
+    }
+    if (variant === 1) star4(ctx, 22, 16, 3, 'rgba(255,255,255,0.7)', 1);
+    else if (variant === 2) star4(ctx, 42, 16, 3, 'rgba(255,255,255,0.7)', 1);
+  });
+  strokeFloorEdge(ctx, '#3c362b');
+}
+
+function drawCarpetFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#b93149', '#83203a', '#4d1024'], () => {
+    // Woven crosshatch texture.
+    ctx.strokeStyle = 'rgba(40,8,18,0.22)';
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 12; i++) {
+      const d = 8 + i * 4;
+      ctx.beginPath();
+      ctx.moveTo(d, 0);
+      ctx.lineTo(d + 20, 32);
+      ctx.stroke();
+    }
+    // Gold border bands.
+    diamondPath(ctx, 32, 16, 26, 13);
+    ctx.strokeStyle = '#e8b84f';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    diamondPath(ctx, 32, 16, 22.5, 11.2);
+    ctx.strokeStyle = 'rgba(255,226,150,0.55)';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    // Central medallion.
+    diamondPath(ctx, 32, 16, 12, 6);
+    ctx.fillStyle = 'rgba(232,184,79,0.9)';
+    ctx.fill();
+    diamondPath(ctx, 32, 16, 7, 3.5);
+    ctx.fillStyle = '#6f1630';
+    ctx.fill();
+    star4(ctx, 32, 16, 3.6, '#ffe7a6', 1);
+    // Corner knots, varied by variant.
+    ctx.fillStyle = '#f2c66a';
+    const knots = [[16, 16], [48, 16], [32, 6], [32, 26]];
+    for (let i = 0; i < 2; i++) {
+      const [x, y] = knots[(i * 2 + (variant % 2)) % knots.length];
+      ctx.beginPath();
+      ctx.arc(x, y, 1.4, 0, TAU);
+      ctx.fill();
+    }
+  });
+  strokeFloorEdge(ctx, '#2a0713');
+}
+
+function drawCrystalFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#5c4fb8', '#352a80', '#1a1346'], () => {
+    // Inner glowing crystal plate.
+    diamondPath(ctx, 32, 16, 23, 11.5);
+    const inner = ctx.createRadialGradient(32, 16, 2, 32, 16, 24);
+    inner.addColorStop(0, 'rgba(180,236,255,0.85)');
+    inner.addColorStop(0.45, 'rgba(124,110,255,0.55)');
+    inner.addColorStop(1, 'rgba(44,30,110,0.2)');
+    ctx.fillStyle = inner;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(186,230,255,0.6)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Faceted shards fanning out from the centre.
+    const facets = [
+      [[32, 16], [18, 12], [25, 7]],
+      [[32, 16], [46, 12], [39, 7]],
+      [[32, 16], [18, 20], [25, 25]],
+      [[32, 16], [46, 20], [39, 25]]
+    ];
+    const tints = [
+      'rgba(140,246,255,0.5)',
+      'rgba(200,160,255,0.5)',
+      'rgba(120,200,255,0.42)',
+      'rgba(255,150,230,0.36)'
+    ];
+    facets.forEach((pts, i) => {
+      if ((i + variant) % 4 === 0) return;
+      ctx.fillStyle = tints[(i + variant) % tints.length];
+      polyPath(ctx, pts);
+      ctx.fill();
+    });
+    // Rune glints.
+    star4(ctx, 32, 16, 5, '#e8fbff', 0.95);
+    star4(ctx, 22, 11 + variant * 2, 2.4, '#bfe8ff', 0.8);
+    star4(ctx, 43, 21 - variant * 2, 2.2, '#e4c4ff', 0.75);
+  });
+  strokeFloorEdge(ctx, '#0c0924');
+}
+
+function drawFungusFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#46624e', '#2c423a', '#172a29'], () => {
+    // Damp mycelium mats.
+    const mats = [[24, 14, 9, 3], [40, 19, 10, 3.2], [31, 24, 8, 2.4]];
+    mats.forEach(([x, y, rx, ry], i) => {
+      if (i === variant % 3) return;
+      ctx.fillStyle = 'rgba(20,38,34,0.55)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+      ctx.fill();
+    });
+    // Threadlike mycelium veins.
+    ctx.strokeStyle = 'rgba(126,200,170,0.35)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(16, 18);
+    ctx.quadraticCurveTo(26, 12, 36, 17);
+    ctx.quadraticCurveTo(44, 20, 50, 15);
+    ctx.stroke();
+    // Glowing mushroom caps.
+    const caps = [
+      [25, 15, 4.4, 2.4, '#63e6c0'],
+      [39, 18, 5, 2.7, '#8ff2d2'],
+      [32, 22, 3.6, 2, '#57d8c8']
+    ];
+    for (let i = 0; i < 2; i++) {
+      const [x, y, rx, ry, c] = caps[(i + variant) % caps.length];
+      ctx.fillStyle = 'rgba(210,255,240,0.33)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx + 3, ry + 2, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(198,232,214,0.9)';
+      ctx.fillRect(x - 1, y + 1, 2, 4);
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(240,255,250,0.85)';
+      ctx.fillRect(x - rx * 0.4, y - ry * 0.5, 1.6, 1);
+      ctx.fillRect(x + rx * 0.2, y + ry * 0.1, 1.2, 1);
+    }
+    // Drifting spores.
+    ctx.fillStyle = 'rgba(160,255,216,0.7)';
+    for (const [x, y] of [[20, 21], [44, 12], [34, 10]]) ctx.fillRect(x, y, 1, 1);
+  });
+  strokeFloorEdge(ctx, '#091a18');
+}
+
+function drawBoneFloor(ctx, variant) {
+  paintFloorDiamond(ctx, ['#9a917d', '#6f6755', '#413c33'], () => {
+    // Loose earth patches.
+    const dirt = [[25, 13, 8, 2.8], [41, 20, 8, 3], [31, 24, 7, 2.4]];
+    ctx.fillStyle = 'rgba(36,31,25,0.45)';
+    for (let i = 0; i < 2; i++) {
+      const [x, y, rx, ry] = dirt[(i + variant) % dirt.length];
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+      ctx.fill();
+    }
+    // Scattered bones: a short shaft with knobbly ends.
+    const bone = (x, y, angle, len) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = 'rgba(24,20,16,0.5)';
+      ctx.fillRect(-len / 2, 0.8, len, 2.2);
+      ctx.fillStyle = '#efe9d8';
+      ctx.fillRect(-len / 2, -1, len, 2);
+      ctx.beginPath();
+      ctx.arc(-len / 2, -1, 1.3, 0, TAU);
+      ctx.arc(-len / 2, 1, 1.3, 0, TAU);
+      ctx.arc(len / 2, -1, 1.3, 0, TAU);
+      ctx.arc(len / 2, 1, 1.3, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    };
+    const spots = [
+      [26, 14, 0.4], [40, 18, -0.5], [31, 22, 0.15], [23, 21, -0.2], [43, 12, 0.8]
+    ];
+    for (let i = 0; i < 2; i++) {
+      const [x, y, a] = spots[(i * 2 + variant) % spots.length];
+      bone(x, y, a, i === 0 ? 6 : 4.4);
+    }
+    // A half-buried skull.
+    const [hx, hy] = [[36, 11], [24, 19], [42, 22]][variant % 3];
+    ctx.fillStyle = '#efe9d8';
+    ctx.beginPath();
+    ctx.arc(hx, hy, 3.2, 0, TAU);
+    ctx.fill();
+    ctx.fillRect(hx - 2, hy + 1.6, 4, 1.8);
+    ctx.fillStyle = '#201c16';
+    ctx.fillRect(hx - 2, hy - 0.6, 1.4, 1.4);
+    ctx.fillRect(hx + 0.6, hy - 0.6, 1.4, 1.4);
+    // Cracks.
+    ctx.strokeStyle = 'rgba(28,24,18,0.55)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(17, 17);
+    ctx.lineTo(23, 19);
+    ctx.lineTo(28, 16);
+    ctx.stroke();
+  });
+  strokeFloorEdge(ctx, '#211c15');
+}
+
+const EXTRA_FLOORS = {
+  grass: drawGrassFloor,
+  dirt: drawDirtFloor,
+  sand: drawSandFloor,
+  snow: drawSnowFloor,
+  ice: drawIceFloor,
+  wood: drawWoodFloor,
+  brick: drawBrickFloor,
+  marble: drawMarbleFloor,
+  carpet: drawCarpetFloor,
+  crystal: drawCrystalFloor,
+  fungus: drawFungusFloor,
+  bone: drawBoneFloor
+};
 
 // --- Ready-made blocks ------------------------------------------------------
 
@@ -1438,6 +1983,9 @@ export function buildArt(scene) {
   for (let v = 0; v < 3; v++) {
     addTex(scene, `tile-stone-${v}`, 64, 32, (ctx) => drawStoneFloor(ctx, v));
     addTex(scene, `tile-cave-${v}`, 64, 32, (ctx) => drawCaveFloor(ctx, v));
+    for (const [name, draw] of Object.entries(EXTRA_FLOORS)) {
+      addTex(scene, `tile-${name}-${v}`, 64, 32, (ctx) => draw(ctx, v));
+    }
   }
 
   addTex(scene, 'tile-wall', 64, 76, drawWall);

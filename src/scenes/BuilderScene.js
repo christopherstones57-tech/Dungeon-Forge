@@ -116,6 +116,12 @@ export class BuilderScene extends Phaser.Scene {
     this.touch = isTouchDevice();
     this.barH = 54;
     this.tools = this.buildTools();
+    this.palettePage = 0;
+    this.paletteButtons = [];
+    this.paletteLayout = null;
+    this.palettePrevButton = null;
+    this.paletteNextButton = null;
+    this.palettePageText = null;
     this.heroId = loadSelectedHero();
     this.heroKeys = resolveHeroKeys(this.library, this.heroId, this.level.heroSprite);
     this.enemyKeys = frameKeysFor(this.library, this.level.enemySprite, DEFAULT_ENEMY_KEYS);
@@ -454,6 +460,11 @@ export class BuilderScene extends Phaser.Scene {
     }
     this.uiObjects = [];
     this.toolButtons = new Map();
+    this.paletteButtons = [];
+    this.paletteLayout = null;
+    this.palettePrevButton = null;
+    this.paletteNextButton = null;
+    this.palettePageText = null;
     this.enemyChips = [];
     this.enemyStripG = null;
     this.hintText = null;
@@ -475,6 +486,61 @@ export class BuilderScene extends Phaser.Scene {
     this.floorTabs = [];
     this.copyFloorButton = null;
     this.clearFloorButton = null;
+  }
+
+  /// Creates the block buttons for the current palette page, destroying the
+  /// previous page's buttons first so paging never piles up objects.
+  buildPaletteButtons() {
+    if (this.paletteButtons.length) {
+      const dead = new Set(this.paletteButtons.map((entry) => entry.container));
+      for (const container of dead) container.destroy();
+      this.uiObjects = this.uiObjects.filter((obj) => !dead.has(obj));
+      this.paletteButtons = [];
+    }
+    this.toolButtons = new Map();
+    const layout = this.paletteLayout;
+    if (!layout) return;
+    const start = this.palettePage * layout.pageSize;
+    const end = Math.min(this.tools.length, start + layout.pageSize);
+    for (let i = start; i < end; i++) {
+      const slot = i - start;
+      const col = slot % layout.cols;
+      const row = Math.floor(slot / layout.cols);
+      const cx = layout.x + col * (layout.btnW + layout.gap) + layout.btnW / 2;
+      const cy = layout.y + row * (layout.btnH + layout.gap) + layout.btnH / 2;
+      const entry = this.createToolButton(this.tools[i], cx, cy, layout.btnW, layout.btnH);
+      this.paletteButtons.push(entry);
+      this.toolButtons.set(this.tools[i], entry);
+    }
+  }
+
+  /// Flips the palette to another page of blocks.
+  setPalettePage(page) {
+    const layout = this.paletteLayout;
+    if (!layout) return;
+    const next = Phaser.Math.Clamp(page, 0, layout.pages - 1);
+    if (next === this.palettePage) return;
+    this.palettePage = next;
+    this.buildPaletteButtons();
+    this.refreshPalettePage();
+    this.refreshToolSelection();
+  }
+
+  refreshPalettePage() {
+    const layout = this.paletteLayout;
+    if (!layout) return;
+    const multi = layout.pages > 1;
+    if (this.palettePageText) {
+      this.palettePageText.setText(
+        multi ? `Blocks ${this.palettePage + 1} / ${layout.pages}` : 'Blocks'
+      );
+    }
+    if (this.palettePrevButton) {
+      this.palettePrevButton.setEnabled(multi && this.palettePage > 0);
+    }
+    if (this.paletteNextButton) {
+      this.paletteNextButton.setEnabled(multi && this.palettePage < layout.pages - 1);
+    }
   }
 
   buildUi(gameSize) {
@@ -578,21 +644,26 @@ export class BuilderScene extends Phaser.Scene {
     );
 
     // --- Palette ---
-    // Wide windows and short landscape screens use one long row so the palette
-    // never climbs over the minimap and undo/zoom controls. Narrow portrait
-    // phones switch to six columns, keeping the block tray short.
+    // The tray shows two rows of blocks at a time and pages through the rest,
+    // so the growing library of floor and prop blocks never buries the map.
+    // Wide windows and short landscape screens fit ten columns; narrow portrait
+    // phones switch to six (or five) columns.
     const wide = w >= 620 || (w >= h * 1.4 && w >= 480);
     const cols = wide ? 10 : w >= 336 ? 6 : 5;
     const tools = this.tools;
-    const rows = Math.max(1, Math.ceil(tools.length / cols));
+    const rows = Math.min(2, Math.max(1, Math.ceil(tools.length / cols)));
+    const pageSize = cols * rows;
+    const pages = Math.max(1, Math.ceil(tools.length / pageSize));
+    this.palettePage = Phaser.Math.Clamp(this.palettePage, 0, pages - 1);
     const sideMargin = wide ? 12 : 10;
     const availW = Math.min(w - sideMargin * 2, wide ? 800 : 560);
     const btnW = Math.max(46, Math.floor((availW - gap * (cols - 1)) / cols));
     const btnH = 60;
     const panelPad = 8;
+    const pagerH = 24;
     const gridW = cols * btnW + (cols - 1) * gap;
     const panelW = Math.min(w - 8, gridW + panelPad * 2);
-    const panelH = rows * btnH + (rows - 1) * gap + panelPad * 2;
+    const panelH = pagerH + 4 + rows * btnH + (rows - 1) * gap + panelPad * 2;
     const panelX = Math.round((w - panelW) / 2);
     const panelY = h - panelH - 8;
 
@@ -609,16 +680,47 @@ export class BuilderScene extends Phaser.Scene {
     paletteG.lineBetween(panelX + 16, panelY + 1, panelX + panelW - 16, panelY + 1);
     this.paletteG = paletteG;
 
+    // Pager strip along the top of the tray: previous page, page label, next.
+    const pagerY = panelY + panelPad + pagerH / 2;
+    this.palettePrevButton = this.track(
+      makeButton(this, {
+        x: panelX + panelPad + 15,
+        y: pagerY,
+        w: 32,
+        h: 22,
+        icon: 'chevron-left',
+        iconSize: 15,
+        variant: 'ghost',
+        radius: 9,
+        onClick: () => this.setPalettePage(this.palettePage - 1)
+      })
+    );
+    this.paletteNextButton = this.track(
+      makeButton(this, {
+        x: panelX + panelW - panelPad - 15,
+        y: pagerY,
+        w: 32,
+        h: 22,
+        icon: 'chevron-right',
+        iconSize: 15,
+        variant: 'ghost',
+        radius: 9,
+        onClick: () => this.setPalettePage(this.palettePage + 1)
+      })
+    );
+    this.palettePageText = this.track(
+      this.add
+        .text(w / 2, pagerY, '', bodyStyle(11, '#b4adce'))
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(300020)
+    );
+
     const gridX = panelX + (panelW - gridW) / 2;
-    const gridY = panelY + panelPad;
-    for (let i = 0; i < tools.length; i++) {
-      const tool = tools[i];
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      const cx = gridX + col * (btnW + gap) + btnW / 2;
-      const cy = gridY + row * (btnH + gap) + btnH / 2;
-      this.toolButtons.set(tool, this.createToolButton(tool, cx, cy, btnW, btnH));
-    }
+    const gridY = panelY + panelPad + pagerH + 4;
+    this.paletteLayout = { x: gridX, y: gridY, cols, rows, btnW, btnH, gap, pageSize, pages };
+    this.buildPaletteButtons();
+    this.refreshPalettePage();
 
     this.hintText = this.track(
       this.add
@@ -823,65 +925,83 @@ export class BuilderScene extends Phaser.Scene {
       })
     );
 
-    // Floor bar under the map: one tab per storey, then copy and clear.
+    // Floor bar under the map: one tab per storey, then copy and clear. Ten
+    // floors wrap onto extra rows instead of running off a narrow screen.
     const floorY = row2 + btn + 10 + 6;
-    const tabW = small ? 30 : 34;
+    const tabW = small ? 28 : 32;
     const tabH = small ? 28 : 32;
     const tabGap = 4;
     const iconW = tabW + 2;
+    const maxRowW = Math.max(tabW * 4 + tabGap * 3, Math.min(w - mapX * 2, 560));
+    const items = [];
+    for (let i = 0; i < MAX_FLOORS; i++) items.push({ type: 'tab', index: i, w: tabW });
+    items.push({ type: 'copy', w: iconW });
+    items.push({ type: 'clear', w: iconW });
+
     this.floorTabs = [];
-    let fx = mapX;
-    for (let i = 0; i < MAX_FLOORS; i++) {
-      const tab = this.track(
-        makeButton(this, {
-          x: fx + tabW / 2,
-          y: floorY + tabH / 2,
-          w: tabW,
-          h: tabH,
-          label: String(i + 1),
-          fontSize: small ? 13 : 14,
-          variant: 'secondary',
-          onClick: () => this.handleFloorTab(i)
-        })
-      );
-      this.floorTabs.push(tab);
-      fx += tabW + tabGap;
+    let fx = 0;
+    let fy = 0;
+    let right = col2 + btn + 6;
+    let bottom = floorY;
+    for (const item of items) {
+      if (fx > 0 && fx + item.w > maxRowW) {
+        fx = 0;
+        fy += tabH + tabGap;
+      }
+      const cx = mapX + fx + item.w / 2;
+      const cy = floorY + fy + tabH / 2;
+      if (item.type === 'tab') {
+        const tab = this.track(
+          makeButton(this, {
+            x: cx,
+            y: cy,
+            w: tabW,
+            h: tabH,
+            label: String(item.index + 1),
+            fontSize: small ? 12 : 13,
+            variant: 'secondary',
+            onClick: () => this.handleFloorTab(item.index)
+          })
+        );
+        this.floorTabs.push(tab);
+      } else if (item.type === 'copy') {
+        this.copyFloorButton = this.track(
+          makeButton(this, {
+            x: cx,
+            y: cy,
+            w: iconW,
+            h: tabH,
+            icon: 'copy',
+            iconSize: 16,
+            variant: 'ghost',
+            onClick: () => this.handleCopyFloor()
+          })
+        );
+      } else {
+        this.clearFloorButton = this.track(
+          makeButton(this, {
+            x: cx,
+            y: cy,
+            w: iconW,
+            h: tabH,
+            icon: 'trash-2',
+            iconSize: 16,
+            variant: 'ghost',
+            onClick: () => this.handleClearFloor()
+          })
+        );
+      }
+      right = Math.max(right, cx + item.w / 2 + 6);
+      bottom = Math.max(bottom, floorY + fy + tabH);
+      fx += item.w + tabGap;
     }
-    fx += 4;
-    this.copyFloorButton = this.track(
-      makeButton(this, {
-        x: fx + iconW / 2,
-        y: floorY + tabH / 2,
-        w: iconW,
-        h: tabH,
-        icon: 'copy',
-        iconSize: 16,
-        variant: 'ghost',
-        onClick: () => this.handleCopyFloor()
-      })
-    );
-    fx += iconW + 6;
-    this.clearFloorButton = this.track(
-      makeButton(this, {
-        x: fx + iconW / 2,
-        y: floorY + tabH / 2,
-        w: iconW,
-        h: tabH,
-        icon: 'trash-2',
-        iconSize: 16,
-        variant: 'ghost',
-        onClick: () => this.handleClearFloor()
-      })
-    );
-    fx += iconW;
 
     const left = Math.max(0, mapX - 8);
-    const right = Math.max(col2 + btn + 6, fx + 6);
     this.controlsRect = {
       x: left,
       y: barH,
       w: right - left,
-      h: floorY + tabH + 8 - barH
+      h: bottom + 8 - barH
     };
     this.refreshHistoryButtons();
     this.refreshFloorTabs();
