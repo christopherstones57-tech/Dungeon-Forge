@@ -5,6 +5,7 @@
 // content straight from the baked payload, so nothing can be edited or lost.
 
 export const FINISHED_GAME_NAME = 'Dungeon Forge';
+export const GAME_VERSION = '0.5.0';
 
 /// The baked export payload on window, or null when this is the editor app.
 export function exportPayload() {
@@ -30,4 +31,12 @@ export function finishedGameName() {
   const data = exportPayload();
   const name = data && typeof data.gameName === 'string' ? data.gameName.trim() : '';
   return name || FINISHED_GAME_NAME;
+}
+
+/// The version shown on the app's title and start screens. Finished games use
+/// the version baked into their export, falling back to the runtime version.
+export function finishedVersion() {
+  const data = exportPayload();
+  const version = data && typeof data.version === 'string' ? data.version.trim() : '';
+  return version || GAME_VERSION;
 }

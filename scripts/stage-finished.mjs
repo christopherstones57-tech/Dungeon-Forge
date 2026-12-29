@@ -2,8 +2,8 @@
 // copies every runtime file listed in game-files.json, bakes the sample dungeon
 // and built-in libraries into export-data.js, and adds its script tag to
 // index.html before the module entry point. The staged build boots straight to
-// the title screen with the game name and PRESS START TO PLAY — no builder,
-// studios, music maker, SFX maker or export panel.
+// the title screen with the game name, version, hero picker and PRESS START TO
+// PLAY — no builder, studios, music maker, SFX maker or export panel.
 //
 // Usage: node scripts/stage-finished.mjs <output-folder>
 
@@ -42,6 +42,7 @@ const payload = {
   seed: `release-${version}`,
   finished: true,
   gameName,
+  version,
   level: levelSaveData(createSampleLevel()),
   sprites: spriteLibraryData({ sprites: [], custom: [] }),
   music: musicLibraryData(loadMusicLibrary()),

@@ -19,6 +19,7 @@ import {
 } from '../core/exporter.js';
 import { stopMusic } from '../core/music.js';
 import { haptic } from '../haptics.js';
+import { GAME_VERSION } from '../core/finished.js';
 
 export class ExportScene extends Phaser.Scene {
   constructor() {
@@ -75,7 +76,7 @@ export class ExportScene extends Phaser.Scene {
     const s = this.summary;
     return [
       `Level — ${s.floors} floor${s.floors === 1 ? '' : 's'}, ${s.tiles} tiles, ${s.enemies} enemies`,
-      `Hero — ${s.heroName}`,
+      `Starter hero — ${s.heroName} (picker on start screen)`,
       `Custom sprites — ${s.sprites}`,
       `Music — ${s.songs} song${s.songs === 1 ? '' : 's'}`,
       `Sound effects — ${s.effects}`
@@ -87,7 +88,7 @@ export class ExportScene extends Phaser.Scene {
       '1  Tap Download and save the ZIP file.',
       '2  On a Windows PC, unzip it (right-click → Extract All).',
       '3  Install Node.js once from nodejs.org, then double-click build-exe.bat. The finished exe appears in the dist folder.',
-      '4  Double-click "Dungeon Forge.exe" to play. It opens on a start screen with the game name and PRESS START TO PLAY.',
+      '4  Double-click "Dungeon Forge.exe" to play. It opens on a start screen with the game name, version, hero picker and PRESS START TO PLAY.',
       'The exported game is locked as a finished game: no Level Builder or studios, and no Node.js or internet needed once built.'
     ];
   }
@@ -129,6 +130,12 @@ export class ExportScene extends Phaser.Scene {
           strokeThickness: 3
         })
         .setOrigin(0, 0.5)
+        .setDepth(300020)
+    );
+    this.track(
+      this.add
+        .text(w - margin - 4, topH / 2, `v${GAME_VERSION}`, bodyStyle(11, '#cfc6e6', { fontStyle: '700' }))
+        .setOrigin(1, 0.5)
         .setDepth(300020)
     );
 

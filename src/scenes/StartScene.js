@@ -1,17 +1,27 @@
 // Start screen of a finished game (exported Windows app or staged release):
-// the game's name above the chosen hero's torchlit dungeon diorama, with
-// PRESS START TO PLAY. There are no editor controls here — any key, tap, click
-// or gamepad button begins the dungeon.
+// the game's name and version above the chosen hero's torchlit dungeon diorama,
+// with hero cards to pick who to play as and PRESS START TO PLAY. There are no
+// editor controls here — any key, tap, click or gamepad button outside the
+// picker begins the dungeon with the selected hero.
 
 import { UI } from '../sprites/palette.js';
 import { addBackdrop, addGlow, displayStyle, bodyStyle, isTouchDevice } from '../core/ui.js';
-import { loadSelectedHero, resolveHeroKeys } from '../sprites/heroes.js';
+import {
+  HERO_DEFS,
+  HERO_BY_ID,
+  loadSelectedHero,
+  saveSelectedHero,
+  resolveHeroKeys
+} from '../sprites/heroes.js';
 import { loadLibrary, ensureLibraryTextures } from '../sprites/library.js';
 import { haptic } from '../haptics.js';
 import { loadMusicLibrary, playTheme, tickMusic } from '../core/music.js';
-import { finishedGameName } from '../core/finished.js';
+import { finishedGameName, finishedVersion } from '../core/finished.js';
 
 const DIORAMA_CENTER_Y = -20;
+const CARD_W = 60;
+const CARD_H = 54;
+const CARD_GAP = 6;
 
 export class StartScene extends Phaser.Scene {
   constructor() {
@@ -31,6 +41,7 @@ export class StartScene extends Phaser.Scene {
     this.heroId = loadSelectedHero();
     this.heroKeys = resolveHeroKeys(this.library, this.heroId, null);
     this.gameTitle = finishedGameName();
+    this.gameVersion = finishedVersion();
     playTheme(loadMusicLibrary().menuThemeId);
 
     this.cameras.main.setBackgroundColor(UI.bg);
@@ -60,6 +71,7 @@ export class StartScene extends Phaser.Scene {
     });
 
     this.buildDiorama();
+    this.buildHeroPicker();
 
     this.titleGlow = addGlow(this, 0, 0, 0xf4b942, 480, 0.15).setDepth(15);
     this.title = this.add
@@ -73,6 +85,41 @@ export class StartScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(20);
+
+    this.versionText = this.add
+      .text(0, 0, `v${this.gameVersion}`, {
+        ...bodyStyle(11, '#cfc6e6', {
+          fontStyle: '700',
+          letterSpacing: 0.6,
+          stroke: '#090813',
+          strokeThickness: 3
+        })
+      })
+      .setOrigin(1, 0)
+      .setDepth(22);
+
+    this.pickerLabel = this.add
+      .text(0, 0, 'CHOOSE YOUR HERO', {
+        ...bodyStyle(10, '#ffe08a', {
+          fontStyle: '800',
+          letterSpacing: 1.2,
+          stroke: '#120e20',
+          strokeThickness: 3
+        })
+      })
+      .setOrigin(0.5)
+      .setDepth(22);
+
+    this.heroInfo = this.add
+      .text(0, 0, '', {
+        ...bodyStyle(11, '#d6d0e8', {
+          align: 'center',
+          stroke: '#090813',
+          strokeThickness: 3
+        })
+      })
+      .setOrigin(0.5, 0)
+      .setDepth(22);
 
     this.promptGlow = addGlow(this, 0, 0, 0xf4b942, 320, 0.22).setDepth(19).setAlpha(0.55);
     this.prompt = this.add
@@ -107,11 +154,101 @@ export class StartScene extends Phaser.Scene {
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
+      this.input.off('pointerdown', this.onPointerDown, this);
       this.input.keyboard.off('keydown', this.onKeyDown, this);
     });
 
+    this.refreshHeroSelection();
     this.layout(this.scale.gameSize);
     this.cameras.main.fadeIn(320, 0, 0, 0);
+  }
+
+  // --- Hero picker -----------------------------------------------------------
+
+  buildHeroPicker() {
+    this.heroCards = [];
+    for (const def of HERO_DEFS) {
+      const container = this.add.container(0, 0).setDepth(30);
+      const bg = this.add
+        .rectangle(0, 0, CARD_W, CARD_H, 0x171329, 0.95)
+        .setStrokeStyle(1.4, UI.border, 0.9);
+      container.add(bg);
+      const img = this.add.image(0, -8, def.keys[0]).setDisplaySize(32, 32);
+      container.add(img);
+      const label = this.add.text(0, 18, def.name, bodyStyle(9, '#cfc8e2')).setOrigin(0.5);
+      container.add(label);
+      container.setSize(CARD_W, CARD_H);
+      // Phaser normalises container hit areas so (0,0)–(w,h) spans the card.
+      container.setInteractive(
+        new Phaser.Geom.Rectangle(0, 0, CARD_W, CARD_H),
+        Phaser.Geom.Rectangle.Contains
+      );
+      container.on('pointerdown', (pointer, localX, localY, event) => {
+        if (event && event.stopPropagation) event.stopPropagation();
+        if (this.leaving) return;
+        haptic('tick');
+        this.selectHero(def.id);
+      });
+      this.heroCards.push({ id: def.id, container, bg, img, label });
+    }
+  }
+
+  refreshHeroSelection() {
+    const def = HERO_BY_ID[this.heroId] || HERO_DEFS[0];
+    for (const card of this.heroCards) {
+      const selected = card.id === def.id;
+      card.bg.setFillStyle(selected ? 0x2c234c : 0x171329, selected ? 1 : 0.95);
+      card.bg.setStrokeStyle(
+        selected ? 2.2 : 1.4,
+        selected ? UI.gold : UI.border,
+        selected ? 1 : 0.9
+      );
+      card.label.setColor(selected ? '#ffe08a' : '#cfc8e2');
+      const keys = resolveHeroKeys(this.library, card.id, null);
+      if (this.textures.exists(keys[0])) {
+        card.img.setTexture(keys[0]);
+        card.img.setDisplaySize(32, 32);
+      }
+    }
+    this.heroKeys = resolveHeroKeys(this.library, def.id, null);
+    this.heroFrame = -1;
+    if (this.heroSprite) this.heroSprite.setTexture(this.heroKeys[0]);
+    if (this.heroInfo) {
+      this.heroInfo.setText(
+        `${def.name} — ${def.blurb}\nHP ${def.hp}  ·  Power: ${def.power.name}`
+      );
+    }
+  }
+
+  selectHero(id) {
+    if (!HERO_BY_ID[id] || id === this.heroId) return;
+    this.heroId = id;
+    saveSelectedHero(id);
+    this.refreshHeroSelection();
+  }
+
+  cycleHero(direction) {
+    const index = HERO_DEFS.findIndex((def) => def.id === this.heroId);
+    const count = HERO_DEFS.length;
+    const next = HERO_DEFS[(index + direction + count) % count];
+    if (!next) return;
+    haptic('tick');
+    this.selectHero(next.id);
+  }
+
+  /// True while the pointer rests on one of the hero cards, so tapping a card
+  /// chooses that hero instead of starting the game.
+  pointerOnPicker(pointer) {
+    if (!pointer || !this.heroCards) return false;
+    for (const card of this.heroCards) {
+      if (
+        Math.abs(pointer.x - card.container.x) <= CARD_W / 2 &&
+        Math.abs(pointer.y - card.container.y) <= CARD_H / 2
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // --- Diorama ---------------------------------------------------------------
@@ -186,13 +323,34 @@ export class StartScene extends Phaser.Scene {
 
   // --- Starting --------------------------------------------------------------
 
-  onPointerDown() {
+  onPointerDown(pointer) {
+    if (this.leaving) return;
+    if (this.pointerOnPicker(pointer)) return;
     this.beginGame();
   }
 
   onKeyDown(event) {
     if (this.leaving || event.repeat) return;
     if (event.code === 'Escape') return;
+    if (event.code.startsWith('Digit')) {
+      const index = Number(event.code.slice(5)) - 1;
+      if (index >= 0 && index < HERO_DEFS.length) {
+        if (event.preventDefault) event.preventDefault();
+        haptic('tick');
+        this.selectHero(HERO_DEFS[index].id);
+        return;
+      }
+    }
+    if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
+      if (event.preventDefault) event.preventDefault();
+      this.cycleHero(-1);
+      return;
+    }
+    if (event.code === 'ArrowRight' || event.code === 'KeyD') {
+      if (event.preventDefault) event.preventDefault();
+      this.cycleHero(1);
+      return;
+    }
     if (event.preventDefault) event.preventDefault();
     this.beginGame();
   }
@@ -229,6 +387,7 @@ export class StartScene extends Phaser.Scene {
 
     this.bg.setPosition(0, 0).setDisplaySize(w, h);
     this.vignette.setPosition(w / 2, h / 2).setDisplaySize(w * 1.08, h * 1.08);
+    this.versionText.setPosition(w - 10, 8).setFontSize(w < 560 ? 10 : 11);
 
     const name = this.gameTitle.toUpperCase();
     const lines = this.titleLines(name, w, landscape);
@@ -246,7 +405,7 @@ export class StartScene extends Phaser.Scene {
         76
       );
       this.title.setFontSize(titleSize).setLineSpacing(-Math.round(titleSize * 0.08));
-      titleY = Math.max(compact ? 34 : 46, h * 0.16);
+      titleY = Math.max(compact ? 34 : 42, h * 0.14);
       promptY = h - (compact ? 54 : Math.max(66, h * 0.12));
       hintY = h - (compact ? 16 : Math.max(20, h * 0.04));
     } else {
@@ -257,7 +416,7 @@ export class StartScene extends Phaser.Scene {
         64
       );
       this.title.setFontSize(titleSize).setLineSpacing(-Math.round(titleSize * 0.08));
-      titleY = Math.max(compact ? 52 : 58, h * (compact ? 0.15 : 0.14));
+      titleY = Math.max(compact ? 46 : 52, h * (compact ? 0.14 : 0.13));
       promptY = h - (compact ? 66 : Math.max(84, h * 0.13));
       hintY = h - (compact ? 18 : Math.max(22, h * 0.035));
     }
@@ -267,10 +426,10 @@ export class StartScene extends Phaser.Scene {
     this.hint.setFontSize(w < 560 ? 10.5 : 11);
     this.hint.setText(
       this.touch
-        ? 'Drag to move  ·  Tap to attack'
+        ? 'Tap a hero to choose  ·  Then tap anywhere to start'
         : w < 560
-          ? 'WASD Move  ·  Space Attack  ·  E Power  ·  F Lift'
-          : 'WASD / Arrows  Move  ·  Space  Attack  ·  E  Power  ·  F  Lift'
+          ? '1–4 Hero  ·  ← / → Choose  ·  Enter Start'
+          : '1–4  Choose Hero  ·  ← / →  Browse  ·  Enter / Space  Start'
     );
 
     this.title.setPosition(w / 2, titleY);
@@ -285,13 +444,35 @@ export class StartScene extends Phaser.Scene {
       .setAlpha(0.26);
     this.hint.setPosition(w / 2, hintY);
 
-    const artTop = titleY + this.title.height / 2 + (landscape ? 10 : 8);
-    const artBottom = promptY - this.prompt.height / 2 - (landscape ? 14 : 16);
-    const artSpace = Math.max(70, artBottom - artTop);
+    // Hero picker sits between the diorama and the start prompt.
+    this.pickerLabel.setFontSize(w < 560 ? 9.5 : 10.5);
+    this.heroInfo.setFontSize(w < 560 ? 10 : 11).setWordWrapWidth(Math.min(w - 24, 540));
+    const pickerGap = 4;
+    const infoGap = 6;
+    const pickerBlockH =
+      this.pickerLabel.height + pickerGap + CARD_H + infoGap + this.heroInfo.height;
+    const promptTop = promptY - this.prompt.height / 2;
+    const pickerBottom = promptTop - (landscape ? 12 : 10);
+    const pickerTop = pickerBottom - pickerBlockH;
+    const cardsCy = pickerTop + this.pickerLabel.height + pickerGap + CARD_H / 2;
+    const rowW = HERO_DEFS.length * CARD_W + (HERO_DEFS.length - 1) * CARD_GAP;
+    const rowX = (w - rowW) / 2;
+    this.pickerLabel.setPosition(w / 2, pickerTop + this.pickerLabel.height / 2);
+    for (let i = 0; i < this.heroCards.length; i++) {
+      this.heroCards[i].container.setPosition(
+        rowX + CARD_W / 2 + i * (CARD_W + CARD_GAP),
+        cardsCy
+      );
+    }
+    this.heroInfo.setPosition(w / 2, cardsCy + CARD_H / 2 + infoGap);
+
+    const artTop = titleY + this.title.height / 2 + (landscape ? 8 : 6);
+    const artBottom = pickerTop - (landscape ? 6 : 4);
+    const artSpace = Math.max(64, artBottom - artTop);
     const artCy = (artTop + artBottom) / 2;
     const artScale = Phaser.Math.Clamp(
       Math.min((w * (landscape ? 0.56 : 0.8)) / 210, artSpace / 140),
-      0.65,
+      0.55,
       landscape ? 2.25 : 1.85
     );
     this.placeDiorama(w / 2, artCy, artScale);
@@ -325,14 +506,19 @@ export class StartScene extends Phaser.Scene {
       const button = pad.buttons?.[i];
       return !!(button && (button.pressed || button.value > 0.5));
     };
-    const now = [down(0) || down(9)];
+    const axis = pad.axes?.[0] || 0;
+    const now = [down(0) || down(9), down(14) || axis < -0.5, down(15) || axis > 0.5];
     if (!this.padPrev) {
       this.padPrev = now;
       return;
     }
-    const pressed = now[0] && !this.padPrev[0];
+    const startPressed = now[0] && !this.padPrev[0];
+    const leftPressed = now[1] && !this.padPrev[1];
+    const rightPressed = now[2] && !this.padPrev[2];
     this.padPrev = now;
-    if (pressed) this.beginGame();
+    if (startPressed) this.beginGame();
+    else if (leftPressed) this.cycleHero(-1);
+    else if (rightPressed) this.cycleHero(1);
   }
 
   update(time, delta) {

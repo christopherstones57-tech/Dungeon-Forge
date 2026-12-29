@@ -12,7 +12,7 @@ import { exportMusicData } from './music.js';
 import { exportSfxData } from './sfx.js';
 import { loadSelectedHero, HERO_BY_ID } from '../sprites/heroes.js';
 import { createZip, textBytes } from './zip.js';
-import { FINISHED_GAME_NAME } from './finished.js';
+import { FINISHED_GAME_NAME, GAME_VERSION } from './finished.js';
 
 export const EXPORT_FILENAME = 'DungeonForge-Windows-App.zip';
 const WRAPPER_DIR = 'DungeonForge-Windows';
@@ -28,6 +28,7 @@ export function collectExportData() {
     seed: `export-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     finished: true,
     gameName: FINISHED_GAME_NAME,
+    version: GAME_VERSION,
     level,
     sprites,
     music,
@@ -316,12 +317,13 @@ function readmeText(summary) {
     '===========================================',
     '',
     'This folder holds your exported game as a self-contained offline build.',
-    'It opens on a start screen with the game name and PRESS START TO PLAY,',
-    'and runs as a complete game: there is no level builder or editor.',
+    'It opens on a start screen with the game name, version, a hero picker and',
+    'PRESS START TO PLAY, and runs as a complete game: there is no level builder or editor.',
+    'Players can choose the Knight, Wizard, Elf or Assassin before each run.',
     '',
     'Included content:',
     `  - Level: ${summary.floors} floor(s), ${summary.tiles} painted tiles, ${summary.enemies} enemies`,
-    `  - Hero: ${summary.heroName}`,
+    `  - Default hero: ${summary.heroName} (players can choose another on the start screen)`,
     `  - Custom sprites: ${summary.sprites}`,
     `  - Music: ${summary.songs} song(s)`,
     `  - Sound effects: ${summary.effects}`,

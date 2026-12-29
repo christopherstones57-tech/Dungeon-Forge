@@ -1,6 +1,6 @@
 # Dungeon Forge
 
-Version 0.4.1
+Version 0.5.0
 
 A self-contained isometric dungeon builder and action game. Paint up to 128×128-tile floors and stack up to ten of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, and play the dungeon right away — on a phone, in the browser or in the Windows desktop app.
 
@@ -12,9 +12,11 @@ The app itself — the source, the FreeMilk preview, and both release downloads 
 
 Only the ZIP produced by **Export** is a **finished game** — the locked product you turn into the standalone Windows exe:
 
-- It opens on a start screen showing the game's name and **PRESS START TO PLAY** (any key, tap, click or gamepad button starts).
+- It opens on a start screen showing the game's name and version, a **Choose Your Hero** picker with all four heroes' sprites and powers, and **PRESS START TO PLAY** (any key, tap, click or gamepad button outside the picker starts; 1–4, arrow keys or the D-pad choose a hero).
+- The starter hero baked into `export-data.js` is selected by default. Picking another hero changes the diorama and every run in that session — the choice is kept in memory and never written to storage, so the content stays locked.
 - Only Boot, Start, Play, HUD and Result are registered; the Level Builder, Sprite Studio, Music, SFX and Export screens are gone, and the in-game top-right button returns to the title screen.
-- The level, sprites, songs, sound effects and hero are baked into `export-data.js` and read directly, never loaded from or written to `localStorage`, so the content cannot be edited.
+- The level, sprites, songs, sound effects and starter hero are baked into `export-data.js` and read directly, never loaded from or written to `localStorage`, so the content cannot be edited.
+- The app version is shown on the title/start screen, the Export panel and the window's release metadata.
 - `scripts/stage-finished.mjs <folder>` can stage this finished mode locally for previewing or testing.
 
 ## Playing and building
@@ -26,7 +28,7 @@ Only the ZIP produced by **Export** is a **finished game** — the locked produc
 5. **Sprites** — a 24×24 pixel sprite studio with four animation frames, onion skin, palette tools and custom sprite libraries used by the editor and play mode.
 6. **Music** — a 16-step (four-page) chiptune tracker with pulse lead, triangle bass, harmony and noise drums. Save songs and pick a menu theme and a theme for each level.
 7. **SFX** — a sound-effect synth with waveform, pitch sweep, vibrato, noise mix, envelope and event assignments.
-8. **Export** — builds a Windows standalone app ZIP in the browser with your level, sprites, music, effects and hero baked in, plus an Electron launcher and `.bat` scripts that package a single portable `Dungeon Forge.exe`. The exported ZIP is a finished game: it boots to the start screen with the game's name and PRESS START TO PLAY, with no builder or studios.
+8. **Export** — builds a Windows standalone app ZIP in the browser with your level, sprites, music, effects and starter hero baked in, plus an Electron launcher and `.bat` scripts that package a single portable `Dungeon Forge.exe`. The exported ZIP is a finished game: it boots to the start screen with the game's name, version, hero picker and PRESS START TO PLAY, with no builder or studios.
 
 ### Dungeons, enemies and bosses
 

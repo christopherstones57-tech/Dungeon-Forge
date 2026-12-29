@@ -563,9 +563,15 @@ export function heroFrames(heroId) {
 
 // --- Selection & sprite resolution -------------------------------------------
 
+// A finished game keeps the player's start-screen hero choice in memory for
+// the session, so every run uses it without writing to localStorage.
+let finishedHeroChoice = null;
+
 export function loadSelectedHero() {
-  // A finished game always plays the hero baked into the export.
+  // A finished game starts with the hero baked into the export, then honours
+  // whichever hero the player picked on the start screen.
   if (isFinishedGame()) {
+    if (finishedHeroChoice && HERO_BY_ID[finishedHeroChoice]) return finishedHeroChoice;
     const baked = finishedField('hero');
     return typeof baked === 'string' && HERO_BY_ID[baked] ? baked : HERO_DEFS[0].id;
   }
@@ -578,7 +584,11 @@ export function loadSelectedHero() {
 }
 
 export function saveSelectedHero(id) {
-  if (!HERO_BY_ID[id] || isFinishedGame()) return;
+  if (!HERO_BY_ID[id]) return;
+  if (isFinishedGame()) {
+    finishedHeroChoice = id;
+    return;
+  }
   try {
     localStorage.setItem(HERO_STORAGE_KEY, id);
   } catch (err) {

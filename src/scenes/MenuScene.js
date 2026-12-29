@@ -15,6 +15,7 @@ import { HERO_DEFS, HERO_BY_ID, loadSelectedHero, saveSelectedHero, resolveHeroK
 import { loadLibrary, ensureLibraryTextures } from '../sprites/library.js';
 import { haptic } from '../haptics.js';
 import { loadMusicLibrary, playTheme, tickMusic } from '../core/music.js';
+import { GAME_VERSION } from '../core/finished.js';
 
 const DIORAMA_CENTER_Y = -20;
 const CARD_W = 60;
@@ -86,6 +87,18 @@ export class MenuScene extends Phaser.Scene {
         align: 'center'
       })
       .setOrigin(0.5)
+      .setDepth(20);
+
+    this.versionText = this.add
+      .text(0, 0, `v${GAME_VERSION}`, {
+        ...bodyStyle(11, '#cfc6e6', {
+          fontStyle: '700',
+          letterSpacing: 0.6,
+          stroke: '#090813',
+          strokeThickness: 3
+        })
+      })
+      .setOrigin(1, 0)
       .setDepth(20);
 
     this.heroStats = this.add
@@ -412,6 +425,7 @@ export class MenuScene extends Phaser.Scene {
     const h = gameSize.height;
 
     this.bg.setPosition(0, 0).setDisplaySize(w, h);
+    this.versionText.setPosition(w - 10, 8).setFontSize(w < 560 ? 10 : 11);
 
     const landscape = w >= h * 1.15;
     const rowW = 4 * CARD_W + 3 * CARD_GAP + 6 + EDIT_W;
