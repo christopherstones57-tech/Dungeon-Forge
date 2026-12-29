@@ -18,7 +18,15 @@ import {
   floorDepth,
   cameraBounds
 } from '../core/iso.js';
-import { TILE, TILE_DEFS, PALETTE_TILES, tileTexture } from '../core/tiles.js';
+import {
+  TILE,
+  TILE_DEFS,
+  PALETTE_TILES,
+  tileTexture,
+  isWalkable,
+  isHazard,
+  isExit
+} from '../core/tiles.js';
 import {
   loadLevel,
   saveLevel,
@@ -65,7 +73,15 @@ import {
   isTouchDevice
 } from '../core/ui.js';
 
-const TOOL_LABELS = { erase: 'Erase', pan: 'Pan', fill: 'Fill', rect: 'Rect', enemy: 'Enemy', lift: 'Lift' };
+const TOOL_LABELS = {
+  hero: 'Place Hero',
+  erase: 'Erase',
+  pan: 'Pan',
+  fill: 'Fill',
+  rect: 'Rect',
+  enemy: 'Enemy',
+  lift: 'Lift'
+};
 const TOOL_ICONS = {
   erase: 'eraser',
   pan: 'hand',
@@ -225,13 +241,13 @@ export class BuilderScene extends Phaser.Scene {
   }
 
   /// Paint tools: the ready-made blocks, then any custom prop or block sprites
-  /// drawn in the Sprite Studio, then the enemy stamp, erase, flood fill, the
-  /// rectangle tool and pan.
+  /// drawn in the Sprite Studio, then the hero start, the enemy stamp, erase,
+  /// flood fill, the rectangle tool and pan.
   buildTools() {
     const custom = this.library.sprites
       .filter((s) => s.kind === 'block' || s.kind === 'prop')
       .map((s) => `sprite:${s.id}`);
-    return [...PALETTE_TILES, ...custom, 'enemy', 'lift', 'erase', 'fill', 'rect', 'pan'];
+    return [...PALETTE_TILES, ...custom, 'hero', 'enemy', 'lift', 'erase', 'fill', 'rect', 'pan'];
   }
 
   // --- Board rendering -------------------------------------------------------
@@ -1192,6 +1208,14 @@ export class BuilderScene extends Phaser.Scene {
     this.cycleActorSprite('hero', 'heroSprite', null);
   }
 
+  /// Keeps the Place Hero palette button showing the hero's current sprite.
+  refreshHeroToolPreview() {
+    const entry = this.toolButtons.get('hero');
+    if (!entry || !entry.preview) return;
+    const key = this.heroKeys[0];
+    if (this.textures.exists(key)) entry.preview.setTexture(key);
+  }
+
   cycleEnemy() {
     this.cycleActorSprite('enemy', 'enemySprite', DEFAULT_ENEMY_KEYS);
   }
@@ -1210,6 +1234,7 @@ export class BuilderScene extends Phaser.Scene {
       this.heroKeys = resolveHeroKeys(this.library, this.heroId, next);
       this.markerKnightFrame = -1;
       this.startMarker.setTexture(this.heroKeys[0]);
+      this.refreshHeroToolPreview();
     } else {
       // The custom enemy skin dresses every slime the level spawns.
       this.enemyKeys = frameKeysFor(this.library, next, fallbackKeys);
@@ -1240,6 +1265,11 @@ export class BuilderScene extends Phaser.Scene {
     } else if (customSprite) {
       const key = `custom-${customSprite.id}-0`;
       preview = this.add.image(0, -9, this.textures.exists(key) ? key : 'tile-crate');
+      const scale = Math.min((btnW - 16) / 24, 34 / 24);
+      preview.setScale(scale);
+      container.add(preview);
+    } else if (tool === 'hero') {
+      preview = this.add.image(0, -9, this.heroKeys[0]);
       const scale = Math.min((btnW - 16) / 24, 34 / 24);
       preview.setScale(scale);
       container.add(preview);
@@ -1359,6 +1389,14 @@ export class BuilderScene extends Phaser.Scene {
         : `Fill: click a region to flood it with ${materialName}`;
     } else if (this.tool === 'rect') {
       base = `Rect: drag a rectangle of ${materialName}`;
+    } else if (this.tool === 'hero') {
+      if (this.floorIndex !== 0) {
+        base = 'Place Hero: switch to floor 1 — runs always begin on the ground floor';
+      } else {
+        base = this.touch
+          ? 'Place Hero: tap a walkable floor tile to set where the run begins'
+          : 'Place Hero: click a walkable floor tile to set where the run begins';
+      }
     } else if (this.tool === 'enemy') {
       const label = enemyDef ? `${enemyDef.title}${enemyDef.boss ? ' (guardian)' : ''}` : 'enemy';
       base = this.touch ? `Tap to place: ${label}` : `Click to place: ${label}`;
@@ -1401,6 +1439,7 @@ export class BuilderScene extends Phaser.Scene {
 
   snapshot() {
     return {
+      start: { ...this.level.start },
       floors: this.level.floors.map((floor) => ({
         tiles: Uint8Array.from(floor.tiles),
         props: (floor.props || []).map((p) => ({ ...p })),
@@ -1440,6 +1479,9 @@ export class BuilderScene extends Phaser.Scene {
     }));
     if (!this.level.floors.length) this.level.floors.push(blankFloor());
     this.level.floorCount = this.level.floors.length;
+    if (snap.start && inBounds(snap.start.x, snap.start.y)) {
+      this.level.start = { x: snap.start.x, y: snap.start.y };
+    }
     this.floorIndex = Phaser.Math.Clamp(this.floorIndex, 0, this.level.floors.length - 1);
     this.floor = this.level.floors[this.floorIndex];
     this.pendingLift = null;
@@ -1614,6 +1656,7 @@ export class BuilderScene extends Phaser.Scene {
     this.history.redo.length = 0;
     this.renderAllTiles();
     this.refreshPickers();
+    this.refreshHeroToolPreview();
     this.updateMarkers();
     this.refreshMinimap();
     this.refreshHistoryButtons();
@@ -1804,6 +1847,13 @@ export class BuilderScene extends Phaser.Scene {
       const cell = this.worldCell(pointer);
       if (!cell) return;
       this.handleLiftTap(cell.x, cell.y);
+      return;
+    }
+
+    if (this.tool === 'hero') {
+      const cell = this.worldCell(pointer);
+      if (!cell) return;
+      this.placeHeroAt(cell.x, cell.y);
       return;
     }
 
@@ -2073,6 +2123,35 @@ export class BuilderScene extends Phaser.Scene {
       haptic('tick');
     }
     this.scheduleSave();
+  }
+
+  // --- Hero start placement ---------------------------------------------------
+
+  /// The Place Hero tool: drops the run's starting marker on the ground floor.
+  /// Empty cells are floored with stone first, just like stamping an enemy; any
+  /// blocked, hazard or exit tile asks for a safe walkable cell instead.
+  placeHeroAt(x, y) {
+    if (!inBounds(x, y)) return;
+    if (this.floorIndex !== 0) {
+      this.flashHint('Hero starts on floor 1 — open the floor 1 tab to place the hero');
+      haptic('tick');
+      return;
+    }
+    const tileId = getTile(this.floor, x, y);
+    const empty = tileId === TILE.VOID;
+    if (!empty && !(isWalkable(tileId) && !isHazard(tileId) && !isExit(tileId))) {
+      this.flashHint('Place the hero on a walkable floor tile');
+      haptic('tick');
+      return;
+    }
+    const moved = this.level.start.x !== x || this.level.start.y !== y;
+    if (!moved && !empty) return;
+    this.pushHistory();
+    if (empty) this.writeTile(x, y, TILE.STONE);
+    this.level.start = { x, y };
+    this.afterBulkEdit();
+    haptic('impact');
+    this.flashHint(`Hero placed at ${x}, ${y}`);
   }
 
   // --- Lifts and floor edits --------------------------------------------------
