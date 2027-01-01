@@ -22,7 +22,7 @@ Clicking **BUILD WINDOWS GAME** automatically validates the project, collects al
 
 ### How the exported game works
 
-The exported file is a genuine Windows PE executable: the native launcher (`native/launcher/launcher.c`, built by GitHub Actions into `assets/windows/DungeonForgeLauncher.bin`) with a store-only ZIP payload and a checksummed trailer appended. When double-clicked it:
+The exported file is a genuine Windows PE executable: the native launcher (`native/launcher/launcher.c`, built by GitHub Actions into `assets/windows/DungeonForgeLauncher.png` — a PE binary stored with a web-safe extension so previews can host it) with a store-only ZIP payload and a checksummed trailer appended. When double-clicked it:
 
 - Reads its own payload, starts a loopback-only HTTP server and opens the game in an app window using the Microsoft Edge (or Chrome) already installed on Windows 10/11.
 - Runs the bundled Phaser runtime completely offline, with no editor, no Dungeon Forge files and no internet connection.
@@ -35,7 +35,7 @@ The exported file is a genuine Windows PE executable: the native launcher (`nati
 ### Build dependencies
 
 - **Player side (exported game):** no extra runtime is bundled or required — Windows 10/11 with Microsoft Edge (preinstalled) or Chrome is enough. No Node.js, Electron, administrator access or internet connection is needed.
-- **Developer side (building the launcher stub):** the stub is compiled once by GitHub Actions with the MSVC C compiler (`cl`) on `windows-latest` and committed to `assets/windows/DungeonForgeLauncher.bin` (a PE executable stored with a `.bin` extension so web previews can host it). The exporter fetches that stub and assembles the EXE entirely in the browser. No Electron or Node.js is required on the phone or on the player's PC.
+- **Developer side (building the launcher stub):** the stub is compiled once by GitHub Actions with the MSVC C compiler (`cl`) on `windows-latest` and committed to `assets/windows/DungeonForgeLauncher.png` (the PE binary behind a web-safe extension). The exporter fetches that stub and assembles the EXE entirely in the browser. No Electron or Node.js is required on the phone or on the player's PC.
 - **CI tests:** GitHub Actions additionally stages a finished build and runs it in headless Chromium via Playwright (`scripts/test-runtime.mjs`), and runs the native launcher's own HTTP/save-API self-test (`scripts/test-launcher.mjs`).
 
 ## Playing and building the editor

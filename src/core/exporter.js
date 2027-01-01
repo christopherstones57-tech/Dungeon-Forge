@@ -23,7 +23,7 @@ import {
 import { assembleWindowsExe, isValidPe, verifyExportExe } from './exe.js';
 
 export const EXPORT_FORM_KEY = 'dungeon-forge-export-form-v1';
-export const LAUNCHER_STUB_PATH = 'assets/windows/DungeonForgeLauncher.bin';
+export const LAUNCHER_STUB_PATH = 'assets/windows/DungeonForgeLauncher.png';
 const MANIFEST_PATH = 'manifest.json';
 const MAX_ICON_BYTES = 700 * 1024;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
