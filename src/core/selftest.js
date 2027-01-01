@@ -67,12 +67,21 @@ export async function runRuntimeSelfTest() {
   // --- Options menu -----------------------------------------------------------
   try {
     title.openOptions();
-    const optionsReady = await waitFor(() => active('Options'), 4000);
+    const optionsReady = await waitFor(() => {
+      const candidate = scene('Options');
+      return (
+        active('Options') &&
+        candidate &&
+        candidate.working &&
+        candidate.tabButtons &&
+        candidate.tabButtons.length > 0
+      );
+    }, 6000);
     const opt = scene('Options');
     const tabs = opt && opt.tabButtons ? opt.tabButtons.length : 0;
     check('Options menu opens with all four tabs', optionsReady && tabs === 4, `${tabs} tabs`);
     let autosaved = false;
-    if (opt) {
+    if (opt && opt.working) {
       const original = JSON.parse(JSON.stringify(getSettings().audio));
       opt.working.audio.master = 0.42;
       opt.changed();
@@ -81,10 +90,12 @@ export async function runRuntimeSelfTest() {
       opt.working.audio.master = original.master;
       opt.changed();
       await wait(80);
+    }
+    check('Options save automatically', autosaved, 'master volume persisted');
+    if (active('Options')) {
       opt.scene.stop();
       game.scene.resume('Title');
     }
-    check('Options save automatically', autosaved, 'master volume persisted');
     await waitFor(() => active('Title') && !active('Options'), 4000);
     if (title) {
       title.subOpen = false;
@@ -92,6 +103,13 @@ export async function runRuntimeSelfTest() {
     }
   } catch (err) {
     check('Options menu works', false, err && err.message ? err.message : err);
+    try {
+      if (active('Options')) scene('Options').scene.stop();
+      if (game.scene.isPaused('Title')) game.scene.resume('Title');
+      if (title) title.onResume();
+    } catch (cleanupErr) {
+      // ignore cleanup failure
+    }
   }
 
   // --- New Game, gameplay, controls, save/load, pause -------------------------

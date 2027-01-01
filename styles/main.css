@@ -658,8 +658,8 @@ body {
 
 .file-menu {
   position: fixed;
-  top: 10px;
-  left: 10px;
+  top: 8px;
+  left: 8px;
   z-index: 8000;
   font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
   color: #f3efe6;
@@ -679,11 +679,11 @@ body {
   background: rgba(23, 19, 41, 0.94);
   color: #e6e0f4;
   font: inherit;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 1.1px;
-  padding: 7px 11px;
-  border-radius: 9px;
+  letter-spacing: 0.8px;
+  padding: 6px 8px;
+  border-radius: 8px;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
 }

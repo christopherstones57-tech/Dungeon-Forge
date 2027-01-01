@@ -398,8 +398,13 @@ export function runRuntimeSelfTest(payload, timeoutMs = 26000) {
     const iframe = document.createElement('iframe');
     iframe.setAttribute('aria-hidden', 'true');
     iframe.setAttribute('title', 'Dungeon Forge export self-test');
-    iframe.style.cssText =
-      'position:fixed;left:-12000px;top:0;width:1024px;height:720px;border:0;opacity:0;pointer-events:none;';
+    // Keep the test frame on-screen (behind the export overlay) so browsers do
+    // not throttle its requestAnimationFrame loop to a crawl off-screen. It is
+    // practically transparent, ignores pointers and sits under the z-indexed
+    // exporter window.
+    const frameW = Math.max(320, Math.min(1024, window.innerWidth || 1024));
+    const frameH = Math.max(420, Math.min(720, window.innerHeight || 720));
+    iframe.style.cssText = `position:fixed;left:0;top:0;width:${frameW}px;height:${frameH}px;border:0;opacity:0.01;pointer-events:none;z-index:1;`;
     let finished = false;
     let running = false;
     let pollTimer = null;
