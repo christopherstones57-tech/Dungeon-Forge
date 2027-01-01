@@ -39,7 +39,9 @@ import {
 import { haptic } from '../haptics.js';
 import { playTheme, tickMusic } from '../core/music.js';
 import { LightingLayer, FX_TOP } from '../core/lighting.js';
-import { isFinishedGame } from '../core/finished.js';
+import { isFinishedGame, finishedGameName } from '../core/finished.js';
+import { getSettings } from '../core/settings.js';
+import { autoSave } from '../core/saves.js';
 
 const INVULN_MS = 1000;
 const ROOT_MS = 1300;
@@ -80,9 +82,22 @@ export class PlayScene extends Phaser.Scene {
     super('Play');
   }
 
-  init() {
+  init(data) {
     this.leaving = false;
     this.ended = false;
+    this.launchData = data || {};
+    this.saveData = this.launchData.saveData || null;
+    this.heroIdOverride = this.launchData.heroId || null;
+    this.inventory = { gold: 0, relics: [] };
+    this.collectedItems = new Set();
+    this.defeatedEnemies = new Set();
+    this.enemyStates = new Map();
+    this.pickups = [];
+    this.heldKeys = new Set();
+    this.justKeys = new Set();
+    this.pausedByMenu = false;
+    this.restoring = false;
+    this.controls = null;
     this.heroId = HERO_DEFS[0].id;
     this.heroDef = HERO_DEFS[0];
     this.health = 5;
@@ -126,14 +141,41 @@ export class PlayScene extends Phaser.Scene {
   }
 
   create() {
-    this.heroId = loadSelectedHero();
+    this.heroId = this.heroIdOverride || (this.saveData && this.saveData.heroId) || loadSelectedHero();
     this.heroDef = HERO_BY_ID[this.heroId] || HERO_DEFS[0];
-    this.health = this.heroDef.hp;
-    this.maxHealth = this.heroDef.hp;
+    const settings = getSettings();
+    this.controls = settings.controls;
+    const difficulty = settings.gameplay.difficulty;
+    let baseHealth = this.heroDef.hp;
+    if (difficulty === 'easy') baseHealth += 2;
+    else if (difficulty === 'hard') baseHealth = Math.max(2, baseHealth - 1);
+    this.health = baseHealth;
+    this.maxHealth = baseHealth;
     this.level = loadLevel();
     this.floorCount = this.level.floors.length;
     this.floorIndex = 0;
     this.floor = this.level.floors[0];
+    this.inventory = { gold: 0, relics: [] };
+    this.collectedItems = new Set();
+    this.defeatedEnemies = new Set();
+    this.enemyStates = new Map();
+    this.pickups = [];
+    const sd = this.saveData;
+    if (sd && typeof sd === 'object') {
+      if (Array.isArray(sd.collectedItems)) this.collectedItems = new Set(sd.collectedItems.filter((v) => typeof v === 'string'));
+      if (Array.isArray(sd.defeatedEnemies)) this.defeatedEnemies = new Set(sd.defeatedEnemies.filter((v) => typeof v === 'string'));
+      if (sd.enemyStates && typeof sd.enemyStates === 'object') {
+        for (const [key, value] of Object.entries(sd.enemyStates)) {
+          if (key && value && typeof value === 'object') this.enemyStates.set(key, value);
+        }
+      }
+      if (sd.inventory && typeof sd.inventory === 'object') {
+        this.inventory = {
+          gold: Number.isFinite(Number(sd.inventory.gold)) ? Math.max(0, Math.floor(Number(sd.inventory.gold))) : 0,
+          relics: Array.isArray(sd.inventory.relics) ? sd.inventory.relics.filter((v) => typeof v === 'string') : []
+        };
+      }
+    }
     playTheme(this.level.musicId || null);
     this.riding = null;
     this.library = loadLibrary();
@@ -170,21 +212,37 @@ export class PlayScene extends Phaser.Scene {
     this.physics.world.resume();
 
     this.buildWorld();
-
-    // World camera follows the knight's drawn sprite. Snap to the hero first so
-    // the run opens on the knight rather than lerping in from the map corner.
+    if (this.saveData) this.applyRestoredState(this.saveData);
+    // World camera follows the hero's drawn sprite. Snap to the hero first so
+    // the run opens on the hero rather than lerping in from the map corner.
     cam.startFollow(this.heroSprite, false, 0.14, 0.14);
     cam.centerOn(this.heroSprite.x, this.heroSprite.y);
     this.tileView.refresh(cam, true);
+    this.cameraShakeOriginal = cam.shake.bind(cam);
+    this.applyCameraPreferences();
 
-    // Input: keys for movement, attack and power; pointer gestures for touch.
-    this.cursors = this.input.keyboard.createCursorKeys();
-    this.wasd = this.input.keyboard.addKeys('W,A,S,D');
-    this.powerKey = this.input.keyboard.addKey('E');
-    this.powerKeyAlt = this.input.keyboard.addKey('SHIFT');
-    this.interactKey = this.input.keyboard.addKey('F');
+    // Keyboard: track key codes so the options menu's custom bindings work
+    // for any key. Arrow keys and Shift remain fallback controls alongside the
+    // player's chosen WASD / action bindings.
+    this.heldKeys = new Set();
+    this.justKeys = new Set();
     this.input.keyboard.addCapture('SPACE,UP,DOWN,LEFT,RIGHT');
-    this.input.keyboard.on('keydown-ESC', () => this.leaveRun());
+    this.onGameKeyDown = (event) => {
+      if (this.pausedByMenu || this.leaving || this.ended) return;
+      if (event.code === 'Escape') {
+        if (event.preventDefault) event.preventDefault();
+        if (isFinishedGame()) this.openPause();
+        else this.leaveRun();
+        return;
+      }
+      this.heldKeys.add(event.code);
+      if (!event.repeat) this.justKeys.add(event.code);
+    };
+    this.onGameKeyUp = (event) => {
+      this.heldKeys.delete(event.code);
+    };
+    this.input.keyboard.on('keydown', this.onGameKeyDown);
+    this.input.keyboard.on('keyup', this.onGameKeyUp);
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.onPointerUp, this);
@@ -200,6 +258,10 @@ export class PlayScene extends Phaser.Scene {
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
+      if (this.input && this.input.keyboard) {
+        if (this.onGameKeyDown) this.input.keyboard.off('keydown', this.onGameKeyDown);
+        if (this.onGameKeyUp) this.input.keyboard.off('keyup', this.onGameKeyUp);
+      }
       if (this.lighting) {
         this.lighting.destroy();
         this.lighting = null;
@@ -207,7 +269,7 @@ export class PlayScene extends Phaser.Scene {
       if (this.scene.isActive('Hud')) this.scene.stop('Hud');
     });
 
-    this.elapsed = 0;
+    if (!this.saveData) this.elapsed = 0;
     cam.fadeIn(280, 0, 0, 0);
   }
 
@@ -231,6 +293,7 @@ export class PlayScene extends Phaser.Scene {
     this.createHero();
     this.buildProps();
     this.spawnEnemies();
+    this.rebuildPickups();
 
     this.physics.add.collider(this.heroBody, this.walls);
   }
@@ -243,10 +306,15 @@ export class PlayScene extends Phaser.Scene {
     this.enemiesAlive = 0;
     for (let fi = 0; fi < this.level.floors.length; fi++) {
       const floor = this.level.floors[fi];
-      for (const spawn of floor.enemies || []) {
+      const spawns = floor.enemies || [];
+      for (let i = 0; i < spawns.length; i++) {
+        const spawn = spawns[i];
+        const spawnId = `e:${fi}:${spawn.type}:${spawn.x}:${spawn.y}:${i}`;
+        if (this.defeatedEnemies.has(spawnId)) continue;
         this.spawnEnemy(spawn.type, spawn.x, spawn.y, {
           floorIndex: fi,
-          guardian: !!spawn.guardian
+          guardian: !!spawn.guardian,
+          spawnId
         });
       }
     }
@@ -340,6 +408,302 @@ export class PlayScene extends Phaser.Scene {
       cam.setZoom(this.zoom * 1.06);
       this.tweens.add({ targets: cam, zoom: this.zoom, duration: 320, ease: 'Sine.easeOut' });
     }
+    this.rebuildPickups();
+    this.maybeAutosave('floor');
+  }
+
+  // --- Save / load -------------------------------------------------------------
+
+  /// Restores a saved run at startup: floor, hero position, health, inventory,
+  /// collected embers and damaged boss state. Defeated enemies were already
+  /// skipped while spawning.
+  applyRestoredState(state) {
+    if (!state || typeof state !== 'object') return;
+    this.restoring = true;
+    try {
+      const fi = Number.isInteger(state.floorIndex)
+        ? Math.max(0, Math.min(this.level.floors.length - 1, state.floorIndex))
+        : 0;
+      this.floorIndex = fi;
+      this.floor = this.level.floors[fi] || this.level.floors[0];
+      this.floorCount = this.level.floors.length;
+      this.tileView.floor = this.floor;
+      this.clearTransientEffects();
+      this.walls.clear(true, true);
+      this.createCollision();
+      this.buildProps();
+
+      const maxWorld = GRID * ISO_TILE;
+      const pos = state.position;
+      let lx;
+      let ly;
+      if (pos && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y))) {
+        lx = Math.max(8, Math.min(maxWorld - 8, Number(pos.x)));
+        ly = Math.max(8, Math.min(maxWorld - 8, Number(pos.y)));
+      } else {
+        const start = resolveWalkable(this.floor, this.level.start, { preferSafe: true });
+        const lp = tileLogical(start.x, start.y);
+        lx = lp.x;
+        ly = lp.y;
+      }
+      this.heroBody.setVelocity(0, 0);
+      if (this.heroBody.body && typeof this.heroBody.body.reset === 'function') {
+        this.heroBody.body.reset(lx, ly);
+      }
+      this.heroBody.setPosition(lx, ly);
+      this.heroBody.setVelocity(0, 0);
+      this.heroVel.x = 0;
+      this.heroVel.y = 0;
+      this.rootUntil = 0;
+      if (this.rootOverlay) this.rootOverlay.setVisible(false);
+
+      if (Number.isFinite(Number(state.maxHealth))) {
+        this.maxHealth = Math.max(1, Math.floor(Number(state.maxHealth)));
+      }
+      if (Number.isFinite(Number(state.health))) {
+        this.health = Math.max(1, Math.min(this.maxHealth, Math.floor(Number(state.health))));
+      }
+      if (Number.isFinite(Number(state.elapsed))) this.elapsed = Math.max(0, Number(state.elapsed));
+      if (state.inventory && typeof state.inventory === 'object') {
+        this.inventory = {
+          gold: Number.isFinite(Number(state.inventory.gold)) ? Math.max(0, Math.floor(Number(state.inventory.gold))) : 0,
+          relics: Array.isArray(state.inventory.relics) ? state.inventory.relics.filter((v) => typeof v === 'string') : []
+        };
+      }
+      if (Array.isArray(state.collectedItems)) {
+        this.collectedItems = new Set(state.collectedItems.filter((v) => typeof v === 'string'));
+      }
+
+      // Restore living bosses' health and phase.
+      if (state.enemyStates && typeof state.enemyStates === 'object') {
+        for (const enemy of this.enemies) {
+          if (!enemy.alive || !enemy.spawnId) continue;
+          const saved = state.enemyStates[enemy.spawnId];
+          if (!saved || typeof saved !== 'object') continue;
+          if (Number.isFinite(Number(saved.hp))) {
+            enemy.hp = Math.max(1, Math.min(enemy.maxHp, Number(saved.hp)));
+          }
+          if (saved.phase2) {
+            enemy.phase2 = true;
+            if (enemy.aura) enemy.aura.setVisible(true).setTint(enemy.def.rageTint || 0xff5a5a);
+          }
+          if (saved.awake) {
+            enemy.awake = true;
+            if (enemy.state === 'idle') enemy.state = 'active';
+            if (enemy.floorIndex === this.floorIndex) this.activeBoss = enemy;
+          }
+        }
+      }
+
+      this.applyFloorState(fi);
+      this.rebuildPickups();
+      this.syncHeroVisual();
+      const cam = this.cameras.main;
+      cam.centerOn(this.heroSprite.x, this.heroSprite.y);
+      this.tileView.refresh(cam, true);
+      if (this.lighting) {
+        this.lighting.resetTiles();
+      }
+    } finally {
+      this.restoring = false;
+    }
+  }
+
+  /// Everything needed to resume this run later: dungeon floor, hero
+  /// position, health, inventory, collected embers, defeated enemies, boss
+  /// state, objectives and progression.
+  getSaveState() {
+    const cell = this.heroBody
+      ? cellFromLogical(this.heroBody.x, this.heroBody.y)
+      : { x: 0, y: 0 };
+    const enemyStates = {};
+    for (const enemy of this.enemies) {
+      if (!enemy.alive || !enemy.spawnId) continue;
+      if (!enemy.def || !enemy.def.boss) continue;
+      enemyStates[enemy.spawnId] = {
+        hp: enemy.hp,
+        maxHp: enemy.maxHp,
+        phase2: !!enemy.phase2,
+        awake: !!enemy.awake
+      };
+    }
+    return {
+      version: 1,
+      gameName: finishedGameName(),
+      heroId: this.heroId,
+      levelIndex: 0,
+      floorIndex: this.floorIndex,
+      floorCount: this.floorCount,
+      position: {
+        x: this.heroBody ? Math.round(this.heroBody.x) : 0,
+        y: this.heroBody ? Math.round(this.heroBody.y) : 0,
+        cellX: cell.x,
+        cellY: cell.y
+      },
+      health: this.health,
+      maxHealth: this.maxHealth,
+      elapsed: Math.round(this.elapsed || 0),
+      inventory: { gold: this.inventory.gold || 0, relics: [...(this.inventory.relics || [])] },
+      collectedItems: [...this.collectedItems],
+      defeatedEnemies: [...this.defeatedEnemies],
+      enemyStates,
+      exitOpened: !this.guardianAlive(),
+      objective: this.guardianAlive() ? 'Defeat the guardians and reach the portal' : 'Reach the exit portal',
+      difficulty: getSettings().gameplay.difficulty,
+      savedAt: Date.now()
+    };
+  }
+
+  getSaveMeta() {
+    const defeated = this.enemies.filter((e) => !e.alive).length;
+    return {
+      gameName: finishedGameName(),
+      heroId: this.heroId,
+      heroName: this.heroDef ? this.heroDef.name : 'Hero',
+      floorIndex: this.floorIndex,
+      floorCount: this.floorCount,
+      health: this.health,
+      maxHealth: this.maxHealth,
+      gold: this.inventory.gold || 0,
+      relics: (this.inventory.relics || []).length,
+      defeated,
+      elapsed: this.elapsed || 0,
+      difficulty: getSettings().gameplay.difficulty
+    };
+  }
+
+  /// Writes the automatic save slot when the player has auto-save enabled.
+  maybeAutosave(reason) {
+    if (!isFinishedGame() || this.restoring) return;
+    if (!getSettings().gameplay.autosave) return;
+    if (!this.heroBody) return;
+    try {
+      autoSave(this.getSaveState(), this.getSaveMeta()).catch(() => {});
+    } catch (err) {
+      // Saving must never interrupt play.
+    }
+    void reason;
+  }
+
+  // --- Pickups -----------------------------------------------------------------
+
+  /// Deterministic ember pickups for the current floor. Collected ones stay
+  /// collected across saves. Walking onto a pickup adds gold to the inventory.
+  rebuildPickups() {
+    for (const p of this.pickups) {
+      if (p.sprite) p.sprite.destroy();
+      if (p.glow) p.glow.destroy();
+    }
+    this.pickups = [];
+    if (!this.floor) return;
+    const propCells = new Set((this.floor.props || []).map((p) => `${p.x},${p.y}`));
+    const candidates = [];
+    for (let gy = 0; gy < GRID; gy++) {
+      for (let gx = 0; gx < GRID; gx++) {
+        const tileId = getTile(this.floor, gx, gy);
+        const def = TILE_DEFS[tileId];
+        if (!def || !def.walkable || def.hazard || def.exit || tileId === TILE.LIFT) continue;
+        if (propCells.has(`${gx},${gy}`)) continue;
+        candidates.push({ x: gx, y: gy });
+      }
+    }
+    if (!candidates.length) return;
+    const wanted = Math.min(3, candidates.length);
+    for (let i = 0; i < wanted; i++) {
+      const pick = candidates[Math.floor(((i + 0.5) / wanted) * candidates.length)];
+      if (!pick) continue;
+      const id = `p:${this.floorIndex}:${pick.x}:${pick.y}`;
+      if (this.collectedItems.has(id)) continue;
+      const c = cellCenter(pick.x, pick.y);
+      const glow = this.add
+        .image(c.x, c.y - 9, 'fx-glow')
+        .setDisplaySize(46, 38)
+        .setTint(0xffd257)
+        .setAlpha(0.4)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(FX_TOP - 6);
+      const sprite = this.add
+        .image(c.x, c.y - 10, 'fx-spark')
+        .setTint(0xffe08a)
+        .setScale(0.9)
+        .setDepth(FX_TOP - 5);
+      this.pickups.push({ id, x: pick.x, y: pick.y, baseY: c.y - 10, sprite, glow, phase: (pick.x * 1.7 + pick.y * 0.9) % 6.28 });
+    }
+  }
+
+  updatePickups(time) {
+    if (!this.pickups.length || this.ended || this.leaving) return;
+    const cell = cellFromLogical(this.heroBody.x, this.heroBody.y);
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const p = this.pickups[i];
+      if (!p.sprite) continue;
+      const bob = Math.sin(time * 0.004 + p.phase) * 2.5;
+      p.sprite.setPosition(p.sprite.x, p.baseY + bob).setRotation(time * 0.0015 + p.phase);
+      if (p.glow) p.glow.setAlpha(0.3 + 0.14 * Math.sin(time * 0.006 + p.phase));
+      if (p.x === cell.x && p.y === cell.y) {
+        p.sprite.destroy();
+        if (p.glow) p.glow.destroy();
+        this.pickups.splice(i, 1);
+        this.collectedItems.add(p.id);
+        this.inventory.gold = (this.inventory.gold || 0) + 1;
+        playSfx('pickup');
+        haptic('tick');
+        this.showWorldText(this.heroBody.x, this.heroBody.y - 8, '+1 Ember', '#ffe08a');
+        this.maybeAutosave('pickup');
+      }
+    }
+  }
+
+  // --- Pause & exit ------------------------------------------------------------
+
+  openPause() {
+    if (!isFinishedGame() || this.ended || this.leaving || this.pausedByMenu) return;
+    if (!this.heroBody) return;
+    this.pausedByMenu = true;
+    this.heldKeys.clear();
+    this.justKeys.clear();
+    this.heroVel.x = 0;
+    this.heroVel.y = 0;
+    this.heroBody.setVelocity(0, 0);
+    for (const enemy of this.enemies) {
+      if (enemy.go && enemy.go.body) enemy.go.setVelocity(0, 0);
+    }
+    this.scene.launch('Pause', { playKey: 'Play' });
+    this.scene.pause('Play');
+  }
+
+  /// Called by the pause menu's Resume button.
+  resumeFromPause() {
+    this.pausedByMenu = false;
+    this.heldKeys.clear();
+    this.justKeys.clear();
+    this.applyCameraPreferences();
+    this.applyRuntimePreferences();
+    if (this.scene.isPaused('Play')) this.scene.resume('Play');
+  }
+
+  applyCameraPreferences() {
+    const cam = this.cameras.main;
+    if (!cam || !this.cameraShakeOriginal) return;
+    if (getSettings().gameplay.screenShake) cam.shake = this.cameraShakeOriginal;
+    else cam.shake = () => cam;
+  }
+
+  applyRuntimePreferences() {
+    const settings = getSettings();
+    this.controls = settings.controls;
+    this.applyCameraPreferences();
+    void settings;
+  }
+
+  /// Pause menu Return to Title.
+  exitToTitle() {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.ended = true;
+    if (this.heroBody && this.heroBody.body) this.heroBody.setVelocity(0, 0);
+    if (this.scene.isActive('Hud') || this.scene.isPaused('Hud')) this.scene.stop('Hud');
+    this.scene.start('Title');
   }
 
   /// Drops every projectile, shot, burn, ooze and boss hazard left over from
@@ -427,6 +791,7 @@ export class PlayScene extends Phaser.Scene {
       type,
       def,
       keys,
+      spawnId: extra.spawnId || null,
       go,
       sprite,
       shadow,
@@ -647,10 +1012,12 @@ export class PlayScene extends Phaser.Scene {
   }
 
   keyboardVector() {
-    const left = this.cursors.left.isDown || this.wasd.A.isDown;
-    const right = this.cursors.right.isDown || this.wasd.D.isDown;
-    const up = this.cursors.up.isDown || this.wasd.W.isDown;
-    const down = this.cursors.down.isDown || this.wasd.S.isDown;
+    const bindings = (this.controls || getSettings().controls).bindings;
+    const held = this.heldKeys;
+    const left = held.has(bindings.moveLeft) || held.has('ArrowLeft');
+    const right = held.has(bindings.moveRight) || held.has('ArrowRight');
+    const up = held.has(bindings.moveUp) || held.has('ArrowUp');
+    const down = held.has(bindings.moveDown) || held.has('ArrowDown');
     const x = (right ? 1 : 0) - (left ? 1 : 0);
     const y = (down ? 1 : 0) - (up ? 1 : 0);
     if (x === 0 && y === 0) return null;
@@ -663,6 +1030,7 @@ export class PlayScene extends Phaser.Scene {
   /// the run. Buttons report presses made since the previous frame so holding
   /// one does not retrigger. Returns null when no pad is connected.
   readGamepad() {
+    if (!getSettings().controls.controller) return null;
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
       return null;
     }
@@ -711,14 +1079,15 @@ export class PlayScene extends Phaser.Scene {
   gestureVector() {
     let best = null;
     let bestMag = 0;
+    const sensitivity = getSettings().controls.mouseSensitivity || 1;
     for (const g of this.pointers.values()) {
       if (!g.moved) continue;
       const dx = g.x - g.startX;
       const dy = g.y - g.startY;
-      const mag = Math.hypot(dx, dy);
+      const mag = Math.hypot(dx, dy) * sensitivity;
       if (mag > 18 && mag > bestMag) {
         bestMag = mag;
-        best = { x: dx / mag, y: dy / mag };
+        best = { x: dx / Math.hypot(dx, dy), y: dy / Math.hypot(dx, dy) };
       }
     }
     return best;
@@ -1101,6 +1470,12 @@ export class PlayScene extends Phaser.Scene {
   killEnemy(enemy) {
     if (!enemy.alive) return;
     enemy.alive = false;
+    if (enemy.spawnId) this.defeatedEnemies.add(enemy.spawnId);
+    if (enemy.def.boss) {
+      const relicId = `relic:${enemy.spawnId || enemy.type}`;
+      if (!this.inventory.relics.includes(relicId)) this.inventory.relics.push(relicId);
+      this.maybeAutosave('boss');
+    }
     enemy.go.setVelocity(0, 0);
     if (enemy.go.body) enemy.go.body.enable = false;
     this.recountEnemies();
@@ -1194,6 +1569,11 @@ export class PlayScene extends Phaser.Scene {
   hurtHero(amount, source) {
     const now = this.time.now;
     if (this.ended || now < this.invulnUntil) return;
+    const difficulty = getSettings().gameplay.difficulty;
+    let damage = Math.max(1, Math.floor(Number(amount) || 1));
+    if (difficulty === 'hard') damage += 1;
+    else if (difficulty === 'easy') damage = 1;
+    amount = damage;
     this.health = Math.max(0, this.health - amount);
     this.invulnUntil = now + INVULN_MS;
 
@@ -1926,6 +2306,7 @@ export class PlayScene extends Phaser.Scene {
 
   /// A bright floating damage number that pops up and fades above the target.
   spawnDamageNumber(lx, ly, amount, color = '#ffffff', size = 15) {
+    if (!getSettings().gameplay.damageNumbers) return;
     const pos = actorScreen(lx, ly);
     const label = this.add
       .text(pos.x + (Math.random() - 0.5) * 12, pos.y - 30, `-${amount}`, {
@@ -2546,6 +2927,9 @@ export class PlayScene extends Phaser.Scene {
 
   update(time, delta) {
     tickMusic();
+    // Snapshot the keys pressed since the last frame, then start a fresh set.
+    const just = this.justKeys;
+    this.justKeys = new Set();
     if (!this.heroBody || !this.heroBody.body) return;
     this.tileView.refresh(this.cameras.main);
 
@@ -2632,21 +3016,27 @@ export class PlayScene extends Phaser.Scene {
       this.heroBody.setVelocity(this.heroVel.x, this.heroVel.y);
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.cursors.space)) this.tryAttack();
-    if (
-      Phaser.Input.Keyboard.JustDown(this.powerKey) ||
-      Phaser.Input.Keyboard.JustDown(this.powerKeyAlt)
-    ) {
+    const bindings = (this.controls || getSettings().controls).bindings;
+    const consume = (code) => {
+      if (code && just.has(code)) {
+        just.delete(code);
+        return true;
+      }
+      return false;
+    };
+    if (consume(bindings.attack)) this.tryAttack();
+    if (consume(bindings.power) || consume('ShiftLeft') || consume('ShiftRight')) {
       this.usePower();
     }
-    if (Phaser.Input.Keyboard.JustDown(this.interactKey)) this.useLift();
+    if (consume(bindings.interact)) this.useLift();
 
     if (pad) {
       if (pad.attack) this.tryAttack();
       if (pad.power) this.usePower();
       if (pad.interact) this.useLift();
       if (pad.exit) {
-        this.leaveRun();
+        if (isFinishedGame()) this.openPause();
+        else this.leaveRun();
         return;
       }
     }
@@ -2657,6 +3047,7 @@ export class PlayScene extends Phaser.Scene {
     this.updateProjectiles(time, delta);
     this.updateHeroShots(time, delta);
     this.updateTileHazards(time);
+    this.updatePickups(time);
     this.checkTileUnderHero();
     if (this.ended) return;
 
@@ -2670,7 +3061,7 @@ export class PlayScene extends Phaser.Scene {
   // --- Leaving the run -------------------------------------------------------
 
   /// Esc or gamepad Start leaves the run: back to the level editor in the
-  /// builder app, or to the start screen in a finished game.
+  /// builder app, or to the title screen in a finished game.
   leaveRun() {
     if (this.leaving) return;
     this.leaving = true;
@@ -2680,7 +3071,7 @@ export class PlayScene extends Phaser.Scene {
       if (enemy.go && enemy.go.body) enemy.go.setVelocity(0, 0);
     }
     if (this.scene.isActive('Hud')) this.scene.stop('Hud');
-    this.scene.start(isFinishedGame() ? 'Start' : 'Builder');
+    this.scene.start(isFinishedGame() ? 'Title' : 'Builder');
   }
 
   endGame(won) {

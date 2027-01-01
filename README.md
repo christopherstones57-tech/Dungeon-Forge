@@ -1,25 +1,44 @@
 # Dungeon Forge
 
-Version 0.5.0
+Version 0.6.0
 
-A self-contained isometric dungeon builder and action game. Paint up to 128×128-tile floors and stack up to ten of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, and play the dungeon right away — on a phone, in the browser or in the Windows desktop app.
+A self-contained isometric dungeon builder, game maker and Windows EXE exporter. Paint up to 128×128-tile floors and stack up to ten of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, draw custom sprites, compose chiptune music and sound effects, and export a complete standalone Windows game that plays offline with its own title screen, options menu, save system and pause menu.
 
-Everything runs client-side with no build step and no server. Levels, custom sprites, songs, sound effects and settings are saved locally in `localStorage`.
+Everything in the editor runs client-side with no build step and no server. Levels, custom sprites, songs, sound effects, export settings and settings are saved locally in `localStorage`.
 
-## The game maker and finished exports
+## The built-in Windows EXE Game Exporter
 
-The app itself — the source, the FreeMilk preview, and both release downloads (Windows exe and browser build) — is the complete **game maker**: menu, Level Builder, Sprites, Music, SFX, Play and Export.
+Open **FILE > EXPORT GAME > WINDOWS EXE** (from the title screen or the Level Builder), or use the **Export** button on the title screen.
 
-Only the ZIP produced by **Export** is a **finished game** — the locked product you turn into the standalone Windows exe:
+The export window accepts:
 
-- It opens on a start screen showing the game's name and version, a **Choose Your Hero** picker with all four heroes' sprites and powers, and **PRESS START TO PLAY** (any key, tap, click or gamepad button outside the picker starts; 1–4, arrow keys or the D-pad choose a hero).
-- The starter hero baked into `export-data.js` is selected by default. Picking another hero changes the diorama and every run in that session — the choice is kept in memory and never written to storage, so the content stays locked.
-- Only Boot, Start, Play, HUD and Result are registered; the Level Builder, Sprite Studio, Music, SFX and Export screens are gone, and the in-game top-right button returns to the title screen.
-- The level, sprites, songs, sound effects and starter hero are baked into `export-data.js` and read directly, never loaded from or written to `localStorage`, so the content cannot be edited.
-- The app version is shown on the title/start screen, the Export panel and the window's release metadata.
-- `scripts/stage-finished.mjs <folder>` can stage this finished mode locally for previewing or testing.
+- **Game title, version, developer name, description**
+- **Game icon** selector (built-in Dungeon Forge icon or an uploaded PNG/JPEG/WebP)
+- **Output folder** selector (uses the browser/desktop File System Access API; otherwise saves to Downloads)
+- **Windows EXE filename**
+- **Title screen customization**: background image (presets or uploaded image), custom logo image or title text, menu font, menu colour theme with custom colour pickers, menu music (any saved song, default or none) and button style (rounded, ornate, pill, square or outline)
 
-## Playing and building
+Clicking **BUILD WINDOWS GAME** automatically validates the project, collects all assets (maps, levels, sprites, animations, enemies, bosses, music, sound effects, runtime scripts and settings), packs them into a payload archive, appends it to the native Windows launcher stub, generates a real `.exe`, verifies every packaged file, runs the exported game runtime in a hidden iframe (title screen, New Game, dungeon loading, controls, options, save/load, pause menu) and only reports success when every check passes. A progress bar, status log, error reporting and completion notification are shown.
+
+### How the exported game works
+
+The exported file is a genuine Windows PE executable: the native launcher (`native/launcher/launcher.c`, built by GitHub Actions into `assets/windows/DungeonForgeLauncher.exe`) with a store-only ZIP payload and a checksummed trailer appended. When double-clicked it:
+
+- Reads its own payload, starts a loopback-only HTTP server and opens the game in an app window using the Microsoft Edge (or Chrome) already installed on Windows 10/11.
+- Runs the bundled Phaser runtime completely offline, with no editor, no Dungeon Forge files and no internet connection.
+- Includes multiple dungeon floors, enemy AI, bosses, combat, collisions, player movement, inventory (embers and boss relics), sound effects, music, progression and multi-slot save/load.
+- Shows a professional title screen: **NEW GAME, CONTINUE GAME, OPTIONS, CREDITS, QUIT GAME**, plus the four-hero picker, mouse/keyboard/gamepad navigation, custom background/logo/font/colours/music/button style and animated selection effects.
+- Includes a full options menu: display (windowed, fullscreen, borderless, resolution, VSync), audio (master/music/SFX volume, mute), controls (custom key bindings, sensitivity, controller support) and gameplay (difficulty, auto-save, screen shake, damage numbers), with **APPLY, RESET TO DEFAULT, BACK**. Settings save automatically.
+- Saves progress (floor, position, health, inventory, collected embers, defeated enemies, boss state, objectives) in **five manual slots plus an automatic save slot**. In the exported EXE these files live under `%LOCALAPPDATA%\DungeonForgeGames\<Game Name>\data`, requiring no administrator rights.
+- Pauses with **ESC** (or the HUD Menu button) and offers **RESUME GAME, SAVE GAME, LOAD GAME, OPTIONS, RETURN TO TITLE, QUIT GAME**.
+
+### Build dependencies
+
+- **Player side (exported game):** no extra runtime is bundled or required — Windows 10/11 with Microsoft Edge (preinstalled) or Chrome is enough. No Node.js, Electron, administrator access or internet connection is needed.
+- **Developer side (building the launcher stub):** the stub is compiled once by GitHub Actions with the MSVC C compiler (`cl`) on `windows-latest` and committed to `assets/windows/DungeonForgeLauncher.exe`. The exporter fetches that stub and assembles the EXE entirely in the browser. No Electron or Node.js is required on the phone or on the player's PC.
+- **CI tests:** GitHub Actions additionally stages a finished build and runs it in headless Chromium via Playwright (`scripts/test-runtime.mjs`), and runs the native launcher's own HTTP/save-API self-test (`scripts/test-launcher.mjs`).
+
+## Playing and building the editor
 
 1. Open `index.html` (or use the Run button in FreeMilk, or launch the Windows desktop app).
 2. Pick a hero on the title screen — the **Knight**, the **Wizard** (fireball), the **Elf** (piercing arrow volley) or the **Assassin** (shadow dash). Tap **Edit** to repaint any hero's four-frame sprite in the Sprite Studio.
@@ -28,7 +47,7 @@ Only the ZIP produced by **Export** is a **finished game** — the locked produc
 5. **Sprites** — a 24×24 pixel sprite studio with four animation frames, onion skin, palette tools and custom sprite libraries used by the editor and play mode.
 6. **Music** — a 16-step (four-page) chiptune tracker with pulse lead, triangle bass, harmony and noise drums. Save songs and pick a menu theme and a theme for each level.
 7. **SFX** — a sound-effect synth with waveform, pitch sweep, vibrato, noise mix, envelope and event assignments.
-8. **Export** — builds a Windows standalone app ZIP in the browser with your level, sprites, music, effects and starter hero baked in, plus an Electron launcher and `.bat` scripts that package a single portable `Dungeon Forge.exe`. The exported ZIP is a finished game: it boots to the start screen with the game's name, version, hero picker and PRESS START TO PLAY, with no builder or studios.
+8. **Export** or **FILE > EXPORT GAME > WINDOWS EXE** — build the standalone Windows game as described above.
 
 ### Dungeons, enemies and bosses
 
@@ -38,12 +57,10 @@ Only the ZIP produced by **Export** is a **finished game** — the locked produc
 
 ## Windows desktop app and browser build
 
-The game ships two ways, both keeping the full game maker:
+The game maker ships two ways, both keeping the full editor:
 
-- **Browser game (Game Jolt HTML5 build):** a zip of `index.html`, `game.json`, `game-files.json`, `src/`, `styles/`, `vendor/` and `assets/` with `index.html` at the root. GitHub Actions (`.github/workflows/windows-exe.yml`) checks syntax, packages it as `Dungeon-Forge-HTML5.zip` and publishes it to the `dist` branch and a GitHub release.
+- **Browser game (Game Jolt HTML5 build):** a zip of `index.html`, `game.json`, `game-files.json`, `src/`, `styles/`, `vendor/` and `assets/` with `index.html` at the root. GitHub Actions (`.github/workflows/windows-exe.yml`) checks syntax, tests the runtime, packages it as `Dungeon-Forge-HTML5.zip` and publishes it to the `dist` branch and a GitHub release.
 - **Windows `.exe`:** a small Tauri (WebView2) wrapper in `desktop/` holding the same full app. The workflow builds a standalone `Dungeon-Forge-Windows.exe` and publishes it alongside the browser zip on the `dist` branch and the GitHub release.
-
-To build the Windows exe locally, copy `index.html`, `game.json`, `game-files.json`, `src/`, `styles/`, `vendor/` and `assets/` into `desktop/app/`, run `npx tauri icon ../assets/icon.png` from `desktop/`, then `npm install` and `npm run build`; the exe lands in `desktop/src-tauri/target/release/`.
 
 ## Project layout
 
@@ -51,14 +68,16 @@ To build the Windows exe locally, copy `index.html`, `game.json`, `game-files.js
 index.html              App shell (Phaser is a classic script from vendor/)
 game.json               Game metadata
 game-files.json         Runtime files copied into exports and releases
-styles/main.css         Page styling
-src/main.js             Phaser game configuration (full maker app, or play-only scenes in a finished export)
-src/core/               Tiles, isometric projection, levels, minimaps, enemy and boss AI, pixel renderer, music and SFX engines, UI helpers and finished-mode helpers
+styles/main.css         Page and exporter window styling
+src/main.js             Phaser game configuration (full maker app, or play-only runtime in a finished export)
+src/core/               Tiles, isometric projection, levels, minimaps, enemy and boss AI, pixel renderer, music and SFX engines, UI helpers, runtime settings/saves/storage/native bridge, exporter, EXE assembly and verification, runtime self-test
 src/sprites/            Procedural pixel art: heroes, enemies, bosses, palettes and the sprite library
-src/scenes/             Menu, Start, Builder, Play, Hud, Result, Sprite Studio, Music, SFX and Export scenes
-scripts/                Finished-game staging and syntax-check scripts
+src/scenes/             Menu, Title, Builder, Play, Hud, Result, Options, Pause, SaveLoad, Sprite Studio, Music, SFX and Export scenes
+scripts/                Syntax check, finished-game staging, runtime and launcher tests
+native/launcher/        C source of the native Windows game launcher stub
+assets/windows/         Compiled launcher stub (built by GitHub Actions)
 vendor/                 Phaser 4 runtime and icon symbols (with their licenses)
 assets/icon.png         App icon
 desktop/                Tauri Windows wrapper (src-tauri: Rust shell and config)
-.github/workflows/      GitHub Actions build that produces the Windows .exe, browser HTML5 zip and GitHub release
+.github/workflows/      GitHub Actions build and tests for Windows .exe, launcher stub, browser zip and release
 ```

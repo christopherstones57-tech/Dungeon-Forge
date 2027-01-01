@@ -65,6 +65,7 @@ import {
 } from '../sprites/library.js';
 import { haptic } from '../haptics.js';
 import { playTheme, tickMusic } from '../core/music.js';
+import { mountFileMenu } from '../core/filemenu.js';
 import {
   makeButton,
   drawRoundPanel,
@@ -229,8 +230,18 @@ export class BuilderScene extends Phaser.Scene {
     this.input.on('wheel', this.onWheel, this);
 
     this.scale.on('resize', this.onResize, this);
+    this.fileMenuCleanup = mountFileMenu(this, {
+      position: 'builder',
+      onExport: () => {
+        if (!this.leaving) this.openExport();
+      }
+    });
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
+      if (this.fileMenuCleanup) {
+        this.fileMenuCleanup();
+        this.fileMenuCleanup = null;
+      }
       saveLevel(this.level);
       if (this.uiCam && this.cameras.getCamera('builder-ui')) this.cameras.remove(this.uiCam);
       this.uiCam = null;
@@ -1699,6 +1710,13 @@ export class BuilderScene extends Phaser.Scene {
     this.leaving = true;
     saveLevel(this.level);
     this.scene.start('Studio', { from: 'Builder' });
+  }
+
+  openExport() {
+    if (this.leaving) return;
+    this.leaving = true;
+    saveLevel(this.level);
+    this.scene.start('Export', { from: 'Builder' });
   }
 
   // --- World pointer handling ------------------------------------------------

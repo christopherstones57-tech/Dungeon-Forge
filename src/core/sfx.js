@@ -371,6 +371,21 @@ let masterGain = null;
 let pulseWave = null;
 let noiseBuffer = null;
 let unlockInstalled = false;
+// Effective sound-effect volume (master × sfx × mute), set by the options menu.
+let sfxOutput = 1;
+
+/// Sets the effective sound-effect volume from the settings module (0–1).
+export function setSfxVolume(value) {
+  const v = Number.isFinite(Number(value)) ? Math.max(0, Math.min(1, Number(value))) : 1;
+  sfxOutput = v;
+  if (masterGain && ctx) {
+    try {
+      masterGain.gain.setTargetAtTime(0.8 * sfxOutput, ctx.currentTime, 0.02);
+    } catch (err) {
+      masterGain.gain.value = 0.8 * sfxOutput;
+    }
+  }
+}
 
 function makePulseWave(context, duty) {
   const harmonics = 24;
@@ -416,7 +431,7 @@ function ensureContext() {
     return null;
   }
   masterGain = ctx.createGain();
-  masterGain.gain.value = 0.8;
+  masterGain.gain.value = 0.8 * sfxOutput;
   masterGain.connect(ctx.destination);
   pulseWave = makePulseWave(ctx, 0.25);
   noiseBuffer = makeNoiseBuffer(ctx);

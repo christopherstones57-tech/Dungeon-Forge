@@ -64,8 +64,8 @@ export class HudScene extends Phaser.Scene {
       y: 0,
       w: 98,
       h: 38,
-      label: this.finishedGame ? 'Title' : 'Editor',
-      icon: this.finishedGame ? 'house' : 'hammer',
+      label: this.finishedGame ? 'Menu' : 'Editor',
+      icon: this.finishedGame ? 'menu' : 'hammer',
       iconSize: 18,
       variant: 'secondary',
       fontSize: 14,
@@ -179,7 +179,9 @@ export class HudScene extends Phaser.Scene {
 
   leaveRun() {
     const play = this.play;
-    if (play && typeof play.leaveRun === 'function') play.leaveRun();
+    if (!play) return;
+    if (this.finishedGame && typeof play.openPause === 'function') play.openPause();
+    else if (typeof play.leaveRun === 'function') play.leaveRun();
   }
 
   onResize(gameSize) {
@@ -301,7 +303,7 @@ export class HudScene extends Phaser.Scene {
       this.hintText.setText('WASD Move · Space Attack · E Power · F Lift');
     } else {
       this.hintText.setText(
-        `WASD / Arrows  Move   ·   Space  Attack   ·   E / Shift  Power   ·   F  Lift   ·   Esc  ${this.finishedGame ? 'Title' : 'Editor'}`
+        `WASD / Arrows  Move   ·   Space  Attack   ·   E / Shift  Power   ·   F  Lift   ·   Esc  ${this.finishedGame ? 'Pause' : 'Editor'}`
       );
     }
     const hintPadX = 14;

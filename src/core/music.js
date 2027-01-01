@@ -258,6 +258,21 @@ let ctx = null;
 let masterGain = null;
 let pulse25 = null;
 let pulse12 = null;
+// Effective music volume (master × music × mute), set by the options menu.
+let musicOutput = 1;
+
+/// Sets the effective music volume from the settings module (0–1).
+export function setMusicVolume(value) {
+  const v = Number.isFinite(Number(value)) ? Math.max(0, Math.min(1, Number(value))) : 1;
+  musicOutput = v;
+  if (masterGain && ctx) {
+    try {
+      masterGain.gain.setTargetAtTime(0.85 * musicOutput, ctx.currentTime, 0.02);
+    } catch (err) {
+      masterGain.gain.value = 0.85 * musicOutput;
+    }
+  }
+}
 let noiseBuffer = null;
 let unlockInstalled = false;
 let player = null;
@@ -305,7 +320,7 @@ function ensureContext() {
     return null;
   }
   masterGain = ctx.createGain();
-  masterGain.gain.value = 0.85;
+  masterGain.gain.value = 0.85 * musicOutput;
   masterGain.connect(ctx.destination);
   pulse25 = makePulseWave(ctx, 0.25);
   pulse12 = makePulseWave(ctx, 0.125);

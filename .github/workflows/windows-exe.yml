@@ -9,7 +9,82 @@ permissions:
   contents: write
 
 jobs:
+  build-launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build the native game launcher stub
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw 'vswhere.exe not found' }
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vsPath) { throw 'Visual Studio C++ build tools not found' }
+          $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvars64.bat'
+          New-Item -ItemType Directory -Force -Path assets/windows | Out-Null
+          $out = Join-Path (Get-Location) 'assets\windows\DungeonForgeLauncher.exe'
+          cmd /c "call `"$vcvars`" && cl /nologo /O2 /MT /W3 native\launcher\launcher.c /Fe:DungeonForgeLauncher.exe /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib ole32.lib advapi32.lib ws2_32.lib"
+          if ($LASTEXITCODE -ne 0) { throw "Launcher compilation failed ($LASTEXITCODE)" }
+          if (-not (Test-Path DungeonForgeLauncher.exe)) { throw 'Launcher exe was not produced' }
+          Move-Item -Force DungeonForgeLauncher.exe $out
+          Get-Item $out | Format-List Name,Length
+
+      - name: Check JavaScript syntax
+        run: node scripts/check-syntax.mjs
+
+      - name: Test the launcher stub (selftest + serve-only HTTP/save API)
+        run: node scripts/test-launcher.mjs
+
+      - name: Upload launcher artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DungeonForgeLauncher
+          path: assets/windows/DungeonForgeLauncher.exe
+          if-no-files-found: error
+
+      - name: Commit the launcher stub into the repository if it changed
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/windows/DungeonForgeLauncher.exe
+          if git diff --cached --quiet; then
+            echo "Launcher stub unchanged"
+          else
+            git commit -m "Build Windows game launcher stub [skip ci]"
+            git push origin HEAD:main
+          fi
+
+  test-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check JavaScript syntax
+        run: node scripts/check-syntax.mjs
+
+      - name: Stage the finished (play-only) build
+        run: node scripts/stage-finished.mjs build/finished
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Run exported runtime self-test (title, options, New Game, controls, save/load, pause)
+        run: node scripts/test-runtime.mjs build/finished
+
   build-windows:
+    needs: [build-launcher, test-runtime]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +98,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri -> target
+
+      - name: Download the built launcher stub
+        uses: actions/download-artifact@v4
+        with:
+          name: DungeonForgeLauncher
+          path: assets/windows
 
       - name: Check JavaScript syntax
         run: node scripts/check-syntax.mjs
@@ -102,8 +183,10 @@ jobs:
         run: |
           version=$(node --input-type=module -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('game.json', 'utf8')).version)")
           tag="v${version}"
+          notes="Dungeon Forge ${version}: the full game maker and playable dungeon — Level Builder, Sprite Studio, Music, SFX, Export and Play — for Windows and browser. The built-in Windows EXE Game Exporter (FILE > EXPORT GAME > WINDOWS EXE) packages your dungeon, sprites, music, sound effects, hero and title screen into a real standalone Windows executable with its own runtime, title screen, options menu, multi-slot save/load, pause menu and AppData saves."
           if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "Dungeon Forge ${tag}" --notes "$notes"
             gh release upload "$tag" out/Dungeon-Forge-Windows.exe out/Dungeon-Forge-HTML5.zip --clobber
           else
-            gh release create "$tag" out/Dungeon-Forge-Windows.exe out/Dungeon-Forge-HTML5.zip --target "$GITHUB_SHA" --title "Dungeon Forge ${tag}" --notes "Dungeon Forge ${version}: the full game maker and playable dungeon — Level Builder, Sprite Studio, Music, SFX, Export and Play — for Windows and browser. The title and start screens show the version number, and finished exports open on a start screen with a hero picker (Knight, Wizard, Elf or Assassin) and PRESS START TO PLAY, with no builder."
+            gh release create "$tag" out/Dungeon-Forge-Windows.exe out/Dungeon-Forge-HTML5.zip --target "$GITHUB_SHA" --title "Dungeon Forge ${tag}" --notes "$notes"
           fi

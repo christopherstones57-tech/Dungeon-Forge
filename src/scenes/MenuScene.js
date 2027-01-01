@@ -16,6 +16,7 @@ import { loadLibrary, ensureLibraryTextures } from '../sprites/library.js';
 import { haptic } from '../haptics.js';
 import { loadMusicLibrary, playTheme, tickMusic } from '../core/music.js';
 import { GAME_VERSION } from '../core/finished.js';
+import { mountFileMenu } from '../core/filemenu.js';
 
 const DIORAMA_CENTER_Y = -20;
 const CARD_W = 60;
@@ -191,8 +192,17 @@ export class MenuScene extends Phaser.Scene {
 
     this.input.keyboard.on('keydown', this.onKeyDown, this);
     this.scale.on('resize', this.onResize, this);
+    this.fileMenuCleanup = mountFileMenu(this, {
+      onExport: () => {
+        if (!this.leaving) this.openExport();
+      }
+    });
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
+      if (this.fileMenuCleanup) {
+        this.fileMenuCleanup();
+        this.fileMenuCleanup = null;
+      }
     });
 
     this.refreshHeroSelection();
@@ -412,7 +422,7 @@ export class MenuScene extends Phaser.Scene {
   openExport() {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.start('Export');
+    this.scene.start('Export', { from: 'Menu' });
   }
 
   onResize(gameSize) {

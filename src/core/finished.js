@@ -5,7 +5,7 @@
 // content straight from the baked payload, so nothing can be edited or lost.
 
 export const FINISHED_GAME_NAME = 'Dungeon Forge';
-export const GAME_VERSION = '0.5.0';
+export const GAME_VERSION = '0.6.0';
 
 /// The baked export payload on window, or null when this is the editor app.
 export function exportPayload() {
@@ -39,4 +39,20 @@ export function finishedVersion() {
   const data = exportPayload();
   const version = data && typeof data.version === 'string' ? data.version.trim() : '';
   return version || GAME_VERSION;
+}
+
+/// Optional descriptive metadata baked into an exported game.
+export function finishedMeta() {
+  const data = exportPayload() || {};
+  const pick = (name, max) => {
+    const value = typeof data[name] === 'string' ? data[name].trim() : '';
+    return value.slice(0, max);
+  };
+  return {
+    gameName: finishedGameName(),
+    version: finishedVersion(),
+    developer: pick('developer', 80),
+    description: pick('description', 600),
+    slug: pick('slug', 64)
+  };
 }

@@ -157,13 +157,13 @@ export class ResultScene extends Phaser.Scene {
   retry() {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.start('Play');
+    this.scene.start('Play', isFinishedGame() ? { newGame: true } : undefined);
   }
 
   toTitle() {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.start(isFinishedGame() ? 'Start' : 'Menu');
+    this.scene.start(isFinishedGame() ? 'Title' : 'Menu');
   }
 
   onResize(gameSize) {
