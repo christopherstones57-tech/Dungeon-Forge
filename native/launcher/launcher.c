@@ -631,22 +631,15 @@ static void serveConnection(SOCKET client) {
         *lineEnd = '\r';
     }
 
-    // Content-Length header (case-insensitive).
+    // Content-Length header (case-insensitive scan over the header block only).
     {
-        char* headers = strstr(buffer, "\r\n");
-        char* p;
-        if (headers) {
-            headers += 2;
-            p = headers;
-            while (p && *p) {
-                char* lineEnd = strstr(p, "\r\n");
-                if (!lineEnd || lineEnd == p) break;
-                if (_strnicmp(p, "Content-Length:", 15) == 0) {
-                    contentLength = atoi(p + 15);
-                    if (contentLength < 0) contentLength = 0;
-                    if (contentLength > MAX_REQUEST_SIZE) contentLength = MAX_REQUEST_SIZE;
-                }
-                p = lineEnd + 2;
+        int i;
+        for (i = 0; i + 15 < headerEnd; i++) {
+            if (_strnicmp(buffer + i, "Content-Length:", 15) == 0) {
+                contentLength = atoi(buffer + i + 15);
+                if (contentLength < 0) contentLength = 0;
+                if (contentLength > MAX_REQUEST_SIZE) contentLength = MAX_REQUEST_SIZE;
+                break;
             }
         }
     }
