@@ -895,7 +895,7 @@ static int runSelfTest(const wchar_t* outPath) {
         hok = testHttpRequest(g_port, "GET", "/__api/load?key=selftest", NULL, 0, &status, resp, (int)sizeof(resp), &blen, NULL, 0);
         if (!hok || status != 200 || strcmp(resp, payload) != 0) {
             ok = 0;
-            pos += _snprintf_s(report + pos, sizeof(report) - (size_t)pos, _TRUNCATE, "FAIL load status=%d\n", status);
+            pos += _snprintf_s(report + pos, sizeof(report) - (size_t)pos, _TRUNCATE, "FAIL load status=%d len=%d body=[%s]\n", status, blen, resp);
         } else {
             pos += _snprintf_s(report + pos, sizeof(report) - (size_t)pos, _TRUNCATE, "OK load reads AppData file\n");
         }
