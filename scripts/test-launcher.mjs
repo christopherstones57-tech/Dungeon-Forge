@@ -15,7 +15,7 @@ import { assembleWindowsExe, verifyExportExe } from '../src/core/exe.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const stubPath = process.argv[2]
   ? path.resolve(process.argv[2])
-  : path.join(root, 'assets', 'windows', 'DungeonForgeLauncher.exe');
+  : path.join(root, 'assets', 'windows', 'DungeonForgeLauncher.bin');
 
 function fail(message) {
   console.error(`FAIL: ${message}`);
