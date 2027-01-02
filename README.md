@@ -1,6 +1,6 @@
 # Dungeon Forge
 
-Version 0.6.0
+Version 0.7.0
 
 A self-contained isometric dungeon builder, game maker and Windows EXE exporter. Paint up to 128×128-tile floors and stack up to ten of them into one level, drop in ten kinds of enemies and three giant bosses, pick one of four heroes, draw custom sprites, compose chiptune music and sound effects, and export a complete standalone Windows game that plays offline with its own title screen, options menu, save system and pause menu.
 
@@ -43,7 +43,7 @@ The exported file is a genuine Windows PE executable: the native launcher (`nati
 1. Open `index.html` (or use the Run button in FreeMilk, or launch the Windows desktop app).
 2. Pick a hero on the title screen — the **Knight**, the **Wizard** (fireball), the **Elf** (piercing arrow volley) or the **Assassin** (shadow dash). Tap **Edit** to repaint any hero's four-frame sprite in the Sprite Studio.
 3. **Play** — run the current level. Movement is WASD or the arrow keys, **Space** attacks, **E** or **Shift** casts the hero's power, and **F** rides a lift or interacts. Touch players drag to move and tap to attack.
-4. **Level Builder** — paint, erase, rectangle-fill and flood-fill blocks, place the hero's starting tile with the **Place Hero** tool, stamp enemies, lifts and bosses, and switch between floors 1–10. Includes pan, zoom, a minimap and undo/redo.
+4. **Level Builder** — paint, erase, rectangle-fill and flood-fill blocks, place the hero's starting tile with the **Place Hero** tool, stamp enemies, lifts and bosses, and switch between floors 1–10. Set the hit points of every enemy type in the Enemy tool's roster and the life points of every hero type in the Place Hero tool's roster; both are saved with the level. Includes pan, zoom, a minimap and undo/redo.
 5. **Sprites** — a 24×24 pixel sprite studio with four animation frames, onion skin, palette tools and custom sprite libraries used by the editor and play mode.
 6. **Music** — a 16-step (four-page) chiptune tracker with pulse lead, triangle bass, harmony and noise drums. Save songs and pick a menu theme and a theme for each level.
 7. **SFX** — a sound-effect synth with waveform, pitch sweep, vibrato, noise mix, envelope and event assignments.

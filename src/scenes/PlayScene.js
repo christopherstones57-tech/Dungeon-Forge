@@ -22,7 +22,15 @@ import {
   playZoom
 } from '../core/iso.js';
 import { TILE, TILE_DEFS, isHazard, isExit } from '../core/tiles.js';
-import { loadLevel, resolveWalkable, getTile, inBounds, getLiftDestination } from '../core/level.js';
+import {
+  loadLevel,
+  resolveWalkable,
+  getTile,
+  inBounds,
+  getLiftDestination,
+  getEnemyHp,
+  getHeroHp
+} from '../core/level.js';
 import { TileView } from '../core/tileview.js';
 import { ENEMY_BY_ID } from '../sprites/enemies.js';
 import { HERO_DEFS, HERO_BY_ID, loadSelectedHero, resolveHeroKeys, resolveHeroBackKeys } from '../sprites/heroes.js';
@@ -145,16 +153,16 @@ export class PlayScene extends Phaser.Scene {
     this.heroDef = HERO_BY_ID[this.heroId] || HERO_DEFS[0];
     const settings = getSettings();
     this.controls = settings.controls;
-    const difficulty = settings.gameplay.difficulty;
-    let baseHealth = this.heroDef.hp;
-    if (difficulty === 'easy') baseHealth += 2;
-    else if (difficulty === 'hard') baseHealth = Math.max(2, baseHealth - 1);
-    this.health = baseHealth;
-    this.maxHealth = baseHealth;
     this.level = loadLevel();
     this.floorCount = this.level.floors.length;
     this.floorIndex = 0;
     this.floor = this.level.floors[0];
+    const difficulty = settings.gameplay.difficulty;
+    let baseHealth = getHeroHp(this.level, this.heroDef.id, this.heroDef.hp);
+    if (difficulty === 'easy') baseHealth += 2;
+    else if (difficulty === 'hard') baseHealth = Math.max(1, baseHealth - 1);
+    this.health = baseHealth;
+    this.maxHealth = baseHealth;
     this.inventory = { gold: 0, relics: [] };
     this.collectedItems = new Set();
     this.defeatedEnemies = new Set();
@@ -787,6 +795,7 @@ export class PlayScene extends Phaser.Scene {
         : type === 'slime' || type === 'skeleton'
           ? 'idle'
           : 'active';
+    const hp = getEnemyHp(this.level, type, def.hp);
     const enemy = {
       type,
       def,
@@ -800,8 +809,8 @@ export class PlayScene extends Phaser.Scene {
       dormant: false,
       alive: true,
       guardian: !!extra.guardian || !!def.boss,
-      hp: def.hp,
-      maxHp: def.hp,
+      hp,
+      maxHp: hp,
       state: bossState,
       timer: type === 'slime' ? 700 : type === 'skeleton' ? 500 : type === 'bat' ? 700 : 0,
       target: null,

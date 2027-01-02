@@ -42,6 +42,14 @@ import {
   getEnemyAt,
   setEnemyAt,
   removeEnemyAt,
+  getEnemyHp,
+  setEnemyHp,
+  ENEMY_HP_MIN,
+  ENEMY_HP_MAX,
+  getHeroHp,
+  setHeroHp,
+  HERO_HP_MIN,
+  HERO_HP_MAX,
   MAX_FLOORS,
   blankFloor,
   ensureFloor,
@@ -55,7 +63,7 @@ import {
 import { TileView } from '../core/tileview.js';
 import { ensureMinimapTexture, renderMinimap } from '../core/minimap.js';
 import { ENEMY_DEFS, ENEMY_BY_ID } from '../sprites/enemies.js';
-import { loadSelectedHero, resolveHeroKeys } from '../sprites/heroes.js';
+import { HERO_DEFS, HERO_BY_ID, loadSelectedHero, resolveHeroKeys } from '../sprites/heroes.js';
 import {
   loadLibrary,
   ensureLibraryTextures,
@@ -155,6 +163,20 @@ export class BuilderScene extends Phaser.Scene {
     this.enemyChips = [];
     this.enemyStripG = null;
     this.enemyStripY = 0;
+    this.enemyStripCols = 5;
+    this.enemyStripMetrics = null;
+    this.enemyHpLabel = null;
+    this.enemyHpValue = null;
+    this.enemyHpMinus = null;
+    this.enemyHpPlus = null;
+    this.heroChips = [];
+    this.heroStripG = null;
+    this.heroStripH = 0;
+    this.heroStripMetrics = null;
+    this.heroHpLabel = null;
+    this.heroHpValue = null;
+    this.heroHpMinus = null;
+    this.heroHpPlus = null;
     this.uiObjects = [];
     this.toolButtons = new Map();
     this.paletteRect = null;
@@ -494,6 +516,18 @@ export class BuilderScene extends Phaser.Scene {
     this.palettePageText = null;
     this.enemyChips = [];
     this.enemyStripG = null;
+    this.enemyStripMetrics = null;
+    this.enemyHpLabel = null;
+    this.enemyHpValue = null;
+    this.enemyHpMinus = null;
+    this.enemyHpPlus = null;
+    this.heroChips = [];
+    this.heroStripG = null;
+    this.heroStripMetrics = null;
+    this.heroHpLabel = null;
+    this.heroHpValue = null;
+    this.heroHpMinus = null;
+    this.heroHpPlus = null;
     this.hintText = null;
     this.titleText = null;
     this.homeButton = null;
@@ -761,6 +795,7 @@ export class BuilderScene extends Phaser.Scene {
     );
 
     this.buildEnemyStrip(w);
+    this.buildHeroStrip(w);
     this.refreshToolSelection();
     this.refreshPickers();
     this.updateHint();
@@ -770,19 +805,49 @@ export class BuilderScene extends Phaser.Scene {
 
   /// The enemy roster strip that slides in above the palette while the Enemy
   /// tool is active: one chip per type — the ten foes and the three giant
-  /// bosses — tap to choose what gets stamped.
+  /// bosses — tap to choose what gets stamped. A hit-point stepper below the
+  /// roster sets how many hits the selected type survives, saved with the level.
   buildEnemyStrip(w) {
     const stripW = Math.min(w - 16, 430);
-    const cols = 5;
+    const cols = w >= 520 ? 7 : 5;
     const rows = Math.max(1, Math.ceil(ENEMY_DEFS.length / cols));
     const pad = 5;
     const gap = 4;
     const chipW = Math.floor((stripW - pad * 2 - gap * (cols - 1)) / cols);
     const chipH = 38;
-    const stripH = pad * 2 + rows * chipH + gap * (rows - 1);
+    const hpGap = 4;
+    const hpRowH = 30;
+    const chipsH = rows * chipH + (rows - 1) * gap;
+    const stripH = pad * 2 + chipsH + hpGap + hpRowH;
     this.enemyStripW = stripW;
     this.enemyStripH = stripH;
     this.enemyStripX = Math.round((w - stripW) / 2);
+    this.enemyStripCols = cols;
+
+    const btnW = 32;
+    const btnH = 26;
+    const valueW = 44;
+    const controlsRight = stripW - pad - 2;
+    const plusCx = controlsRight - btnW / 2;
+    const valueCx = controlsRight - btnW - 4 - valueW / 2;
+    const minusCx = controlsRight - btnW - 4 - valueW - 4 - btnW / 2;
+    const hpCy = pad + chipsH + hpGap + hpRowH / 2;
+    this.enemyStripMetrics = {
+      pad,
+      gap,
+      chipW,
+      chipH,
+      cols,
+      rows,
+      btnW,
+      btnH,
+      valueW,
+      labelX: pad + 4,
+      plusCx,
+      valueCx,
+      minusCx,
+      hpCy
+    };
 
     this.enemyStripG = this.track(this.add.graphics().setScrollFactor(0).setDepth(300040).setVisible(false));
     drawRoundPanel(this.enemyStripG, 0, 0, stripW, stripH, {
@@ -791,6 +856,13 @@ export class BuilderScene extends Phaser.Scene {
       border: UI.border,
       radius: 14
     });
+    const dividerY = pad + chipsH + hpGap / 2;
+    this.enemyStripG.lineStyle(1, UI.border, 0.6);
+    this.enemyStripG.lineBetween(pad + 4, dividerY, stripW - pad - 4, dividerY);
+    this.enemyStripG.fillStyle(0x070611, 0.88);
+    this.enemyStripG.fillRoundedRect(valueCx - valueW / 2, hpCy - 11, valueW, 22, 7);
+    this.enemyStripG.lineStyle(1, UI.border, 0.8);
+    this.enemyStripG.strokeRoundedRect(valueCx - valueW / 2, hpCy - 11, valueW, 22, 7);
 
     this.enemyChips = [];
     for (let i = 0; i < ENEMY_DEFS.length; i++) {
@@ -815,13 +887,60 @@ export class BuilderScene extends Phaser.Scene {
         if (event && event.stopPropagation) event.stopPropagation();
         this.enemyType = def.id;
         this.refreshEnemyChips();
+        this.refreshEnemyHpControl();
         this.updateHint();
         haptic('tick');
       });
       this.track(container);
       this.enemyChips.push({ id: def.id, boss, container, bg, img, label });
     }
+
+    this.enemyHpLabel = this.track(
+      this.add
+        .text(0, 0, '', bodyStyle(11, '#e9e4f5', { fontStyle: '600' }))
+        .setOrigin(0, 0.5)
+        .setScrollFactor(0)
+        .setDepth(300060)
+        .setVisible(false)
+    );
+    this.enemyHpValue = this.track(
+      this.add
+        .text(0, 0, '', bodyStyle(13, '#ffe08a', { fontStyle: '700' }))
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(300060)
+        .setVisible(false)
+    );
+    this.enemyHpMinus = this.track(
+      makeButton(this, {
+        x: 0,
+        y: 0,
+        w: btnW,
+        h: btnH,
+        icon: 'minus',
+        iconSize: 14,
+        variant: 'secondary',
+        depth: 300060,
+        onClick: () => this.adjustEnemyHp(-1)
+      })
+    );
+    this.enemyHpPlus = this.track(
+      makeButton(this, {
+        x: 0,
+        y: 0,
+        w: btnW,
+        h: btnH,
+        icon: 'plus',
+        iconSize: 14,
+        variant: 'secondary',
+        depth: 300060,
+        onClick: () => this.adjustEnemyHp(1)
+      })
+    );
+    this.enemyHpMinus.setVisible(false);
+    this.enemyHpPlus.setVisible(false);
     this.refreshEnemyChips();
+    this.refreshEnemyHpControl();
   }
 
   refreshEnemyChips() {
@@ -837,11 +956,39 @@ export class BuilderScene extends Phaser.Scene {
     }
   }
 
+  /// Shows the selected enemy type's hit points and keeps the stepper within
+  /// the allowed range.
+  refreshEnemyHpControl() {
+    if (!this.enemyHpValue) return;
+    const def = ENEMY_BY_ID[this.enemyType];
+    const fallback = def ? def.hp : 1;
+    const hp = getEnemyHp(this.level, this.enemyType, fallback);
+    if (this.enemyHpLabel) this.enemyHpLabel.setText(`${def ? def.name : 'Enemy'} HP`);
+    this.enemyHpValue.setText(String(hp)).setColor(hp !== fallback ? '#ffe08a' : '#e9e4f5');
+    if (this.enemyHpMinus) this.enemyHpMinus.setEnabled(hp > ENEMY_HP_MIN);
+    if (this.enemyHpPlus) this.enemyHpPlus.setEnabled(hp < ENEMY_HP_MAX);
+  }
+
+  adjustEnemyHp(delta) {
+    const def = ENEMY_BY_ID[this.enemyType];
+    if (!def) return;
+    const current = getEnemyHp(this.level, this.enemyType, def.hp);
+    const next = Phaser.Math.Clamp(current + delta, ENEMY_HP_MIN, ENEMY_HP_MAX);
+    if (next === current) return;
+    this.pushHistory();
+    setEnemyHp(this.level, this.enemyType, next);
+    this.refreshEnemyHpControl();
+    this.updateHint();
+    this.scheduleSave();
+    haptic('tick');
+  }
+
   /// Places the roster strip just above the hint line, or hides it when the
   /// Enemy tool is not selected. Returns its top edge when visible.
   layoutEnemyStrip() {
     const visible = this.tool === 'enemy';
-    if (!this.paletteRect) return null;
+    const metrics = this.enemyStripMetrics;
+    if (!this.paletteRect || !metrics) return null;
     const paletteY = this.paletteRect.y;
     const hintH = this.hintText ? Math.max(13, this.hintText.height) : 14;
     const stripY = paletteY - 8 - hintH - 8 - this.enemyStripH;
@@ -849,20 +996,246 @@ export class BuilderScene extends Phaser.Scene {
     if (this.enemyStripG) {
       this.enemyStripG.setVisible(visible).setPosition(this.enemyStripX, stripY);
     }
-    const pad = 5;
-    const cols = 5;
-    const gap = 4;
+    const { pad, gap, chipW, chipH, cols, hpCy, labelX, plusCx, valueCx, minusCx } = metrics;
     for (let i = 0; i < this.enemyChips.length; i++) {
       const chip = this.enemyChips[i];
       const col = i % cols;
       const row = Math.floor(i / cols);
-      const cw = chip.bg.width;
-      const ch = chip.bg.height;
       chip.container.setVisible(visible);
       chip.container.setPosition(
-        this.enemyStripX + pad + col * (cw + gap) + cw / 2,
-        stripY + pad + row * (ch + gap) + ch / 2
+        this.enemyStripX + pad + col * (chipW + gap) + chipW / 2,
+        stripY + pad + row * (chipH + gap) + chipH / 2
       );
+    }
+    if (this.enemyHpLabel) {
+      this.enemyHpLabel.setPosition(this.enemyStripX + labelX, stripY + hpCy).setVisible(visible);
+    }
+    if (this.enemyHpValue) {
+      this.enemyHpValue.setPosition(this.enemyStripX + valueCx, stripY + hpCy).setVisible(visible);
+    }
+    if (this.enemyHpMinus) {
+      this.enemyHpMinus.setPosition(this.enemyStripX + minusCx, stripY + hpCy).setVisible(visible);
+    }
+    if (this.enemyHpPlus) {
+      this.enemyHpPlus.setPosition(this.enemyStripX + plusCx, stripY + hpCy).setVisible(visible);
+    }
+    return visible ? stripY : null;
+  }
+
+  /// Hero roster strip shown while the Place Hero tool is active: pick one of
+  /// the four heroes to preview on the start marker and set how many life
+  /// points that hero type has in this level.
+  buildHeroStrip(w) {
+    const stripW = Math.min(w - 16, 430);
+    const cols = 4;
+    const rows = 1;
+    const pad = 5;
+    const gap = 4;
+    const chipW = Math.floor((stripW - pad * 2 - gap * (cols - 1)) / cols);
+    const chipH = 38;
+    const hpGap = 4;
+    const hpRowH = 30;
+    const chipsH = rows * chipH + (rows - 1) * gap;
+    const stripH = pad * 2 + chipsH + hpGap + hpRowH;
+    this.heroStripW = stripW;
+    this.heroStripH = stripH;
+    this.heroStripX = Math.round((w - stripW) / 2);
+
+    const btnW = 32;
+    const btnH = 26;
+    const valueW = 44;
+    const controlsRight = stripW - pad - 2;
+    const plusCx = controlsRight - btnW / 2;
+    const valueCx = controlsRight - btnW - 4 - valueW / 2;
+    const minusCx = controlsRight - btnW - 4 - valueW - 4 - btnW / 2;
+    const hpCy = pad + chipsH + hpGap + hpRowH / 2;
+    this.heroStripMetrics = {
+      pad,
+      gap,
+      chipW,
+      chipH,
+      cols,
+      rows,
+      btnW,
+      btnH,
+      valueW,
+      labelX: pad + 4,
+      plusCx,
+      valueCx,
+      minusCx,
+      hpCy
+    };
+
+    this.heroStripG = this.track(this.add.graphics().setScrollFactor(0).setDepth(300040).setVisible(false));
+    drawRoundPanel(this.heroStripG, 0, 0, stripW, stripH, {
+      fill: 0x110d22,
+      alpha: 0.96,
+      border: UI.border,
+      radius: 14
+    });
+    const dividerY = pad + chipsH + hpGap / 2;
+    this.heroStripG.lineStyle(1, UI.border, 0.6);
+    this.heroStripG.lineBetween(pad + 4, dividerY, stripW - pad - 4, dividerY);
+    this.heroStripG.fillStyle(0x070611, 0.88);
+    this.heroStripG.fillRoundedRect(valueCx - valueW / 2, hpCy - 11, valueW, 22, 7);
+    this.heroStripG.lineStyle(1, UI.border, 0.8);
+    this.heroStripG.strokeRoundedRect(valueCx - valueW / 2, hpCy - 11, valueW, 22, 7);
+
+    this.heroChips = [];
+    for (let i = 0; i < HERO_DEFS.length; i++) {
+      const def = HERO_DEFS[i];
+      const container = this.add.container(0, 0).setDepth(300050).setVisible(false);
+      const bg = this.add
+        .rectangle(0, 0, chipW, chipH, 0x1a1530, 0.95)
+        .setStrokeStyle(1.2, 0x3a3260, 0.9);
+      container.add(bg);
+      const img = this.add.image(0, -6, def.keys[0]).setDisplaySize(24, 24);
+      container.add(img);
+      const label = this.add.text(0, 12, def.name, bodyStyle(8, '#cfc8e2')).setOrigin(0.5);
+      container.add(label);
+      container.setSize(chipW, chipH);
+      container.setScrollFactor(0, 0, true);
+      container.setInteractive(
+        new Phaser.Geom.Rectangle(0, 0, chipW, chipH),
+        Phaser.Geom.Rectangle.Contains
+      );
+      container.on('pointerdown', (pointer, localX, localY, event) => {
+        if (event && event.stopPropagation) event.stopPropagation();
+        if (this.heroId !== def.id) this.setBuilderHero(def.id);
+      });
+      this.track(container);
+      this.heroChips.push({ id: def.id, container, bg, img, label });
+    }
+
+    this.heroHpLabel = this.track(
+      this.add
+        .text(0, 0, '', bodyStyle(11, '#e9e4f5', { fontStyle: '600' }))
+        .setOrigin(0, 0.5)
+        .setScrollFactor(0)
+        .setDepth(300060)
+        .setVisible(false)
+    );
+    this.heroHpValue = this.track(
+      this.add
+        .text(0, 0, '', bodyStyle(13, '#ffe08a', { fontStyle: '700' }))
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(300060)
+        .setVisible(false)
+    );
+    this.heroHpMinus = this.track(
+      makeButton(this, {
+        x: 0,
+        y: 0,
+        w: btnW,
+        h: btnH,
+        icon: 'minus',
+        iconSize: 14,
+        variant: 'secondary',
+        depth: 300060,
+        onClick: () => this.adjustHeroHp(-1)
+      })
+    );
+    this.heroHpPlus = this.track(
+      makeButton(this, {
+        x: 0,
+        y: 0,
+        w: btnW,
+        h: btnH,
+        icon: 'plus',
+        iconSize: 14,
+        variant: 'secondary',
+        depth: 300060,
+        onClick: () => this.adjustHeroHp(1)
+      })
+    );
+    this.heroHpMinus.setVisible(false);
+    this.heroHpPlus.setVisible(false);
+    this.refreshHeroChips();
+    this.refreshHeroHpControl();
+  }
+
+  refreshHeroChips() {
+    for (const chip of this.heroChips) {
+      const selected = chip.id === this.heroId;
+      chip.bg.setFillStyle(selected ? 0x2c234c : 0x1a1530, selected ? 1 : 0.95);
+      chip.bg.setStrokeStyle(selected ? 2 : 1.2, selected ? UI.gold : 0x3a3260, selected ? 1 : 0.9);
+      chip.label.setColor(selected ? '#ffe08a' : '#cfc8e2');
+    }
+  }
+
+  refreshHeroHpControl() {
+    if (!this.heroHpValue) return;
+    const def = HERO_BY_ID[this.heroId] || HERO_DEFS[0];
+    const fallback = def.hp;
+    const hp = getHeroHp(this.level, def.id, fallback);
+    if (this.heroHpLabel) this.heroHpLabel.setText(`${def.name} HP`);
+    this.heroHpValue.setText(String(hp)).setColor(hp !== fallback ? '#ffe08a' : '#e9e4f5');
+    if (this.heroHpMinus) this.heroHpMinus.setEnabled(hp > HERO_HP_MIN);
+    if (this.heroHpPlus) this.heroHpPlus.setEnabled(hp < HERO_HP_MAX);
+  }
+
+  adjustHeroHp(delta) {
+    const def = HERO_BY_ID[this.heroId] || HERO_DEFS[0];
+    const current = getHeroHp(this.level, def.id, def.hp);
+    const next = Phaser.Math.Clamp(current + delta, HERO_HP_MIN, HERO_HP_MAX);
+    if (next === current) return;
+    this.pushHistory();
+    setHeroHp(this.level, def.id, next);
+    this.refreshHeroHpControl();
+    this.updateHint();
+    this.scheduleSave();
+    haptic('tick');
+  }
+
+  /// Switches the hero previewed on the start marker and targeted by the hero
+  /// hit-point stepper.
+  setBuilderHero(id) {
+    if (!HERO_BY_ID[id]) return;
+    this.heroId = id;
+    this.heroKeys = resolveHeroKeys(this.library, this.heroId, this.level.heroSprite);
+    this.markerKnightFrame = -1;
+    if (this.startMarker) this.startMarker.setTexture(this.heroKeys[0]);
+    this.refreshPickers();
+    this.refreshHeroToolPreview();
+    this.refreshHeroChips();
+    this.refreshHeroHpControl();
+    this.updateHint();
+    haptic('tick');
+  }
+
+  layoutHeroStrip() {
+    const visible = this.tool === 'hero';
+    const metrics = this.heroStripMetrics;
+    if (!this.paletteRect || !metrics) return null;
+    const paletteY = this.paletteRect.y;
+    const hintH = this.hintText ? Math.max(13, this.hintText.height) : 14;
+    const stripY = paletteY - 8 - hintH - 8 - this.heroStripH;
+    if (this.heroStripG) {
+      this.heroStripG.setVisible(visible).setPosition(this.heroStripX, stripY);
+    }
+    const { pad, gap, chipW, chipH, cols, hpCy, labelX, plusCx, valueCx, minusCx } = metrics;
+    for (let i = 0; i < this.heroChips.length; i++) {
+      const chip = this.heroChips[i];
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      chip.container.setVisible(visible);
+      chip.container.setPosition(
+        this.heroStripX + pad + col * (chipW + gap) + chipW / 2,
+        stripY + pad + row * (chipH + gap) + chipH / 2
+      );
+    }
+    if (this.heroHpLabel) {
+      this.heroHpLabel.setPosition(this.heroStripX + labelX, stripY + hpCy).setVisible(visible);
+    }
+    if (this.heroHpValue) {
+      this.heroHpValue.setPosition(this.heroStripX + valueCx, stripY + hpCy).setVisible(visible);
+    }
+    if (this.heroHpMinus) {
+      this.heroHpMinus.setPosition(this.heroStripX + minusCx, stripY + hpCy).setVisible(visible);
+    }
+    if (this.heroHpPlus) {
+      this.heroHpPlus.setPosition(this.heroStripX + plusCx, stripY + hpCy).setVisible(visible);
     }
     return visible ? stripY : null;
   }
@@ -1401,16 +1774,21 @@ export class BuilderScene extends Phaser.Scene {
     } else if (this.tool === 'rect') {
       base = `Rect: drag a rectangle of ${materialName}`;
     } else if (this.tool === 'hero') {
+      const heroDef = HERO_BY_ID[this.heroId] || HERO_DEFS[0];
+      const hp = getHeroHp(this.level, heroDef.id, heroDef.hp);
       if (this.floorIndex !== 0) {
         base = 'Place Hero: switch to floor 1 — runs always begin on the ground floor';
       } else {
         base = this.touch
-          ? 'Place Hero: tap a walkable floor tile to set where the run begins'
-          : 'Place Hero: click a walkable floor tile to set where the run begins';
+          ? `Place Hero: tap a walkable floor tile to set the start (${heroDef.name} · ${hp} HP)`
+          : `Place Hero: click a walkable floor tile to set the start (${heroDef.name} · ${hp} HP)`;
       }
     } else if (this.tool === 'enemy') {
       const label = enemyDef ? `${enemyDef.title}${enemyDef.boss ? ' (guardian)' : ''}` : 'enemy';
-      base = this.touch ? `Tap to place: ${label}` : `Click to place: ${label}`;
+      const hp = enemyDef ? getEnemyHp(this.level, this.enemyType, enemyDef.hp) : 1;
+      base = this.touch
+        ? `Tap to place: ${label} (${hp} HP)`
+        : `Click to place: ${label} (${hp} HP)`;
     } else if (this.tool === 'erase') {
       base = this.touch
         ? 'Erase: tap or drag tiles to clear them'
@@ -1430,8 +1808,10 @@ export class BuilderScene extends Phaser.Scene {
       this.dragBottom = this.paletteRect.y - 10 - this.hintText.height - 4;
     }
     const stripTop = this.layoutEnemyStrip();
-    if (stripTop !== null) {
-      this.dragBottom = stripTop - 6;
+    const heroStripTop = this.layoutHeroStrip();
+    const visibleStripTop = stripTop !== null ? stripTop : heroStripTop;
+    if (visibleStripTop !== null) {
+      this.dragBottom = visibleStripTop - 6;
     }
   }
 
@@ -1451,6 +1831,8 @@ export class BuilderScene extends Phaser.Scene {
   snapshot() {
     return {
       start: { ...this.level.start },
+      enemyHp: { ...(this.level.enemyHp || {}) },
+      heroHp: { ...(this.level.heroHp || {}) },
       floors: this.level.floors.map((floor) => ({
         tiles: Uint8Array.from(floor.tiles),
         props: (floor.props || []).map((p) => ({ ...p })),
@@ -1482,6 +1864,8 @@ export class BuilderScene extends Phaser.Scene {
   }
 
   restoreSnapshot(snap) {
+    this.level.enemyHp = { ...(snap.enemyHp || {}) };
+    this.level.heroHp = { ...(snap.heroHp || {}) };
     this.level.floors = (snap.floors || []).map((f) => ({
       tiles: Uint8Array.from(f.tiles),
       props: (f.props || []).map((p) => ({ ...p })),
@@ -1500,6 +1884,8 @@ export class BuilderScene extends Phaser.Scene {
     this.refreshBoard();
     this.afterBulkEdit();
     this.refreshFloorTabs();
+    this.refreshEnemyHpControl();
+    this.refreshHeroHpControl();
     this.updateHint();
     this.refreshHistoryButtons();
   }
@@ -1672,6 +2058,8 @@ export class BuilderScene extends Phaser.Scene {
     this.refreshMinimap();
     this.refreshHistoryButtons();
     this.refreshFloorTabs();
+    this.refreshEnemyHpControl();
+    this.refreshHeroHpControl();
     this.centerOnStart();
     saveLevel(this.level);
     this.saveState = 'Saved';

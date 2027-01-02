@@ -15,6 +15,7 @@ import { HERO_DEFS, HERO_BY_ID, loadSelectedHero, saveSelectedHero, resolveHeroK
 import { loadLibrary, ensureLibraryTextures } from '../sprites/library.js';
 import { haptic } from '../haptics.js';
 import { loadMusicLibrary, playTheme, tickMusic } from '../core/music.js';
+import { getHeroHp, loadLevel } from '../core/level.js';
 import { GAME_VERSION } from '../core/finished.js';
 import { mountFileMenu } from '../core/filemenu.js';
 
@@ -276,8 +277,9 @@ export class MenuScene extends Phaser.Scene {
       this.heroSprite.setTexture(this.heroKeys[0]);
     }
     if (this.heroStats) {
+      const hp = getHeroHp(loadLevel(), def.id, def.hp);
       this.heroStats.setText(
-        `${def.name} — ${def.blurb}\nHP ${def.hp}  ·  Speed ${def.speed}  ·  Power: ${def.power.name}`
+        `${def.name} — ${def.blurb}\nHP ${hp}  ·  Speed ${def.speed}  ·  Power: ${def.power.name}`
       );
     }
   }

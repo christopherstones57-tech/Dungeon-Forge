@@ -38,14 +38,31 @@ export class HudScene extends Phaser.Scene {
       .setDepth(10);
 
     this.hearts = [];
-    const total = this.play.maxHealth || 5;
-    for (let i = 0; i < total; i++) {
+    this.healthText = null;
+    this.heartsTotal = Math.max(1, Math.round(Number(this.play.maxHealth) || 5));
+    // Up to ten hearts show as a row of hearts; bigger life totals switch to
+    // a heart with a numeric current/max readout so the panel always fits.
+    this.heartsNumeric = this.heartsTotal > 10;
+    if (this.heartsNumeric) {
       const heart = this.add
         .image(0, 0, 'icon-heart')
         .setDisplaySize(20, 20)
         .setTint(0xff6678)
         .setDepth(10);
       this.hearts.push(heart);
+      this.healthText = this.add
+        .text(0, 0, `${this.play.health ?? this.heartsTotal}/${this.heartsTotal}`, bodyStyle(14, '#ffe0e4', { fontStyle: '700' }))
+        .setOrigin(0, 0.5)
+        .setDepth(10);
+    } else {
+      for (let i = 0; i < this.heartsTotal; i++) {
+        const heart = this.add
+          .image(0, 0, 'icon-heart')
+          .setDisplaySize(20, 20)
+          .setTint(0xff6678)
+          .setDepth(10);
+        this.hearts.push(heart);
+      }
     }
 
     this.enemyIcon = this.add
@@ -202,10 +219,17 @@ export class HudScene extends Phaser.Scene {
     const hpPad = compact ? 9 : 12;
     const portrait = compact ? 26 : 30;
     const total = this.hearts.length;
-    const hpW = hpPad * 2 + 3 + portrait + 6 + total * (heartSize + heartGap) - heartGap;
     const hpH = 38;
     const hpX = 10;
     const hpY = 12;
+    const heartsX = hpX + hpPad + 3 + portrait + 6;
+    let hpW;
+    if (this.heartsNumeric) {
+      const textW = this.healthText ? Math.max(34, this.healthText.width) : 34;
+      hpW = hpPad * 2 + 3 + portrait + 6 + heartSize + 6 + textW;
+    } else {
+      hpW = hpPad * 2 + 3 + portrait + 6 + total * (heartSize + heartGap) - heartGap;
+    }
 
     drawRoundPanel(this.hudG, hpX, hpY, hpW, hpH, {
       fill: 0x110d22,
@@ -220,13 +244,18 @@ export class HudScene extends Phaser.Scene {
       hpX + hpPad + 3 + portrait / 2,
       hpY + hpH / 2
     );
-    const heartsX = hpX + hpPad + 3 + portrait + 6;
-    for (let i = 0; i < total; i++) {
-      this.hearts[i].setDisplaySize(heartSize, heartSize);
-      this.hearts[i].setPosition(
-        heartsX + i * (heartSize + heartGap) + heartSize / 2,
-        hpY + hpH / 2
-      );
+    if (this.heartsNumeric) {
+      this.hearts[0].setDisplaySize(heartSize, heartSize);
+      this.hearts[0].setPosition(heartsX + heartSize / 2, hpY + hpH / 2);
+      if (this.healthText) this.healthText.setPosition(heartsX + heartSize + 6, hpY + hpH / 2);
+    } else {
+      for (let i = 0; i < total; i++) {
+        this.hearts[i].setDisplaySize(heartSize, heartSize);
+        this.hearts[i].setPosition(
+          heartsX + i * (heartSize + heartGap) + heartSize / 2,
+          hpY + hpH / 2
+        );
+      }
     }
 
     // Enemy counter: top-centre when there is room, otherwise tucked under the
@@ -341,10 +370,22 @@ export class HudScene extends Phaser.Scene {
     const health = typeof this.play.health === 'number' ? this.play.health : 0;
     if (health !== this.lastHealth) {
       this.lastHealth = health;
-      for (let i = 0; i < this.hearts.length; i++) {
-        const alive = i < health;
-        this.hearts[i].setTint(alive ? 0xff6678 : 0x3b3458);
-        this.hearts[i].setAlpha(alive ? 1 : 0.7);
+      if (this.heartsNumeric) {
+        if (this.healthText) {
+          this.healthText
+            .setText(`${Math.max(0, Math.round(health))}/${this.heartsTotal}`)
+            .setColor(health <= 1 ? '#ff8a8a' : '#ffe0e4');
+        }
+        if (this.hearts[0]) {
+          this.hearts[0].setTint(health > 0 ? 0xff6678 : 0x3b3458);
+          this.hearts[0].setAlpha(health > 0 ? 1 : 0.7);
+        }
+      } else {
+        for (let i = 0; i < this.hearts.length; i++) {
+          const alive = i < health;
+          this.hearts[i].setTint(alive ? 0xff6678 : 0x3b3458);
+          this.hearts[i].setAlpha(alive ? 1 : 0.7);
+        }
       }
     }
 

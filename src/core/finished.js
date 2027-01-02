@@ -5,7 +5,7 @@
 // content straight from the baked payload, so nothing can be edited or lost.
 
 export const FINISHED_GAME_NAME = 'Dungeon Forge';
-export const GAME_VERSION = '0.6.0';
+export const GAME_VERSION = '0.7.0';
 
 /// The baked export payload on window, or null when this is the editor app.
 export function exportPayload() {

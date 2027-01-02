@@ -29,6 +29,7 @@ import {
 } from '../core/saves.js';
 import { nativeQuit } from '../core/native.js';
 import { armFullscreenOnGesture, getSettings } from '../core/settings.js';
+import { getHeroHp, loadLevel } from '../core/level.js';
 
 let textureCounter = 0;
 
@@ -509,8 +510,9 @@ export class TitleScene extends Phaser.Scene {
     this.heroFrame = -1;
     if (this.showSprite) this.showSprite.setTexture(this.heroKeys[0]);
     if (this.heroInfo) {
+      const hp = getHeroHp(loadLevel(), def.id, def.hp);
       this.heroInfo.setText(
-        `${def.name} — ${def.blurb}\nHP ${def.hp}  ·  Power: ${def.power.name}`
+        `${def.name} — ${def.blurb}\nHP ${hp}  ·  Power: ${def.power.name}`
       );
     }
   }

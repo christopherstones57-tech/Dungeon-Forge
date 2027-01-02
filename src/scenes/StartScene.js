@@ -16,6 +16,7 @@ import {
 import { loadLibrary, ensureLibraryTextures } from '../sprites/library.js';
 import { haptic } from '../haptics.js';
 import { loadMusicLibrary, playTheme, tickMusic } from '../core/music.js';
+import { getHeroHp, loadLevel } from '../core/level.js';
 import { finishedGameName, finishedVersion } from '../core/finished.js';
 
 const DIORAMA_CENTER_Y = -20;
@@ -214,8 +215,9 @@ export class StartScene extends Phaser.Scene {
     this.heroFrame = -1;
     if (this.heroSprite) this.heroSprite.setTexture(this.heroKeys[0]);
     if (this.heroInfo) {
+      const hp = getHeroHp(loadLevel(), def.id, def.hp);
       this.heroInfo.setText(
-        `${def.name} — ${def.blurb}\nHP ${def.hp}  ·  Power: ${def.power.name}`
+        `${def.name} — ${def.blurb}\nHP ${hp}  ·  Power: ${def.power.name}`
       );
     }
   }

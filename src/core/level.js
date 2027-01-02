@@ -56,6 +56,8 @@ function blankLevel() {
     heroSprite: null,
     enemySprite: null,
     musicId: null,
+    enemyHp: {},
+    heroHp: {},
     floors: [blankFloor()]
   };
 }
@@ -441,12 +443,84 @@ export function cloneLevel(level) {
     heroSprite: level.heroSprite || null,
     enemySprite: level.enemySprite || null,
     musicId: level.musicId || null,
+    enemyHp: sanitizeEnemyHp(level.enemyHp),
+    heroHp: sanitizeHeroHp(level.heroHp),
     floors
   };
 }
 
 // --- Enemy placements -------------------------------------------------------
 // One enemy per cell; the editor stamps them and Play mode spawns them.
+// `level.enemyHp` and `level.heroHp` hold the builder's per-type hit point
+// overrides, so every slime (or boss) and hero in this level starts with the
+// chosen number of hit points.
+
+export const ENEMY_HP_MIN = 1;
+export const ENEMY_HP_MAX = 99;
+export const HERO_HP_MIN = 1;
+export const HERO_HP_MAX = 99;
+
+function clampHp(value, min, max) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function sanitizeHpMap(raw, min, max) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, value] of Object.entries(raw)) {
+    if (typeof id !== 'string' || id.length === 0 || id.length > 24) continue;
+    const hp = clampHp(value, min, max);
+    if (hp !== null) out[id] = hp;
+  }
+  return out;
+}
+
+function hpFromMap(level, field, type, fallback, min, max) {
+  const raw =
+    level && level[field] && typeof level[field] === 'object' ? level[field][type] : undefined;
+  const hp = clampHp(raw, min, max);
+  return hp === null ? fallback : hp;
+}
+
+function setHpInMap(level, field, type, value, min, max) {
+  if (!level || typeof type !== 'string' || !type) return false;
+  const hp = clampHp(value, min, max);
+  if (hp === null) return false;
+  if (!level[field] || typeof level[field] !== 'object') level[field] = {};
+  level[field][type] = hp;
+  return true;
+}
+
+export function sanitizeEnemyHp(raw) {
+  return sanitizeHpMap(raw, ENEMY_HP_MIN, ENEMY_HP_MAX);
+}
+
+export function sanitizeHeroHp(raw) {
+  return sanitizeHpMap(raw, HERO_HP_MIN, HERO_HP_MAX);
+}
+
+/// Hit points enemies of `type` start with in this level: the chosen value
+/// when set, otherwise the type's built-in default.
+export function getEnemyHp(level, type, fallback) {
+  return hpFromMap(level, 'enemyHp', type, fallback, ENEMY_HP_MIN, ENEMY_HP_MAX);
+}
+
+export function setEnemyHp(level, type, value) {
+  return setHpInMap(level, 'enemyHp', type, value, ENEMY_HP_MIN, ENEMY_HP_MAX);
+}
+
+/// Life points a hero of `heroId` starts with in this level: the chosen value
+/// when set, otherwise the hero's built-in default.
+export function getHeroHp(level, heroId, fallback) {
+  return hpFromMap(level, 'heroHp', heroId, fallback, HERO_HP_MIN, HERO_HP_MAX);
+}
+
+export function setHeroHp(level, heroId, value) {
+  return setHpInMap(level, 'heroHp', heroId, value, HERO_HP_MIN, HERO_HP_MAX);
+}
 
 export function getEnemyAt(level, x, y) {
   const list = level.enemies || [];
@@ -519,6 +593,8 @@ export function levelSaveData(level) {
     heroSprite: level.heroSprite || null,
     enemySprite: level.enemySprite || null,
     musicId: typeof level.musicId === 'string' ? level.musicId : null,
+    enemyHp: sanitizeEnemyHp(level.enemyHp),
+    heroHp: sanitizeHeroHp(level.heroHp),
     floors: floors.map((floor) => ({
       tiles: Array.from(floor.tiles),
       props: (floor.props || []).map((p) => [p.x, p.y, p.spriteId]),
@@ -710,6 +786,8 @@ function levelFromData(data) {
   level.heroSprite = typeof data.heroSprite === 'string' ? data.heroSprite : null;
   level.enemySprite = typeof data.enemySprite === 'string' ? data.enemySprite : null;
   level.musicId = typeof data.musicId === 'string' ? data.musicId : null;
+  level.enemyHp = sanitizeEnemyHp(data.enemyHp);
+  level.heroHp = sanitizeHeroHp(data.heroHp);
   sanitizeLifts(level);
   return level;
 }
